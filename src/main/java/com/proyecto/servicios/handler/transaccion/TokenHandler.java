@@ -39,12 +39,19 @@ public class TokenHandler implements PasoTransaccionHandler {
      * Fuerza un token nuevo; se usa cuando GestoPago responde que el actual expiró.
      */
     public void renovar(ContextoTransaccion contexto) {
-        log.info("GestoPago rechazó el token vigente; se solicita uno nuevo");
-        tokenService.renovarToken();
-        contexto.setToken(tokenVigente());
+        contexto.setToken(renovarToken());
     }
 
-    private String tokenVigente() {
+    /**
+     * Pide un token nuevo cuando GestoPago rechazó el vigente y lo devuelve.
+     */
+    public String renovarToken() {
+        log.info("GestoPago rechazó el token vigente; se solicita uno nuevo");
+        tokenService.renovarToken();
+        return tokenVigente();
+    }
+
+    public String tokenVigente() {
         return tokenService.obtenerTokenActivo(idDistribuidor, codigoDispositivo)
                 .map(GestoPagoToken::getToken)
                 .filter(t -> !t.isBlank())

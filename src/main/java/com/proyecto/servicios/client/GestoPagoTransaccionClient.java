@@ -23,7 +23,8 @@ import java.util.Map;
 @FeignClient(
         name = "gestoPagoTransacciones",
         url = "${gestopago.transaccion.url}",
-        configuration = GestoPagoTransaccionFeignConfig.class
+        configuration = GestoPagoTransaccionFeignConfig.class,
+        primary = false // en modo simulado (gestopago.modo=simulado) el simulador reemplaza este cliente
 )
 public interface GestoPagoTransaccionClient {
 
@@ -35,4 +36,11 @@ public interface GestoPagoTransaccionClient {
 
     @PostMapping(value = "${gestopago.transaccion.endpoint.confirm-tx}", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     String confirmTx(@RequestHeader(HttpHeaders.AUTHORIZATION) String autorizacion, @RequestBody Map<String, ?> formulario);
+
+    /**
+     * Verifica una referencia de pago (solo productos de consulta, tipoFront 4) y devuelve su saldo pendiente.
+     */
+    @PostMapping(value = "${gestopago.transaccion.endpoint.verify-reference:/sistema/service/verifyReference.do}",
+            consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    String verifyReference(@RequestHeader(HttpHeaders.AUTHORIZATION) String autorizacion, @RequestBody Map<String, ?> formulario);
 }

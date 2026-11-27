@@ -117,8 +117,8 @@ class ControlAccesoTest {
         autenticar(1L, RolEnum.CLIENTE);
 
         assertEquals(1L, controlAcceso.limitarBusquedaCuentas(CuentaBusquedaRequest.builder().estatus("ACTIVA").build()).getClienteId());
-        assertThrows(AccesoDenegadoException.class,
-                () -> controlAcceso.limitarBusquedaCuentas(CuentaBusquedaRequest.builder().clienteId(2L).build()));
+        CuentaBusquedaRequest cuentasDeOtro = CuentaBusquedaRequest.builder().clienteId(2L).build();
+        assertThrows(AccesoDenegadoException.class, () -> controlAcceso.limitarBusquedaCuentas(cuentasDeOtro));
     }
 
     @Test

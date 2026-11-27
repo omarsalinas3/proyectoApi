@@ -14,7 +14,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,14 +36,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/cuentas")
 @RequiredArgsConstructor
 @Tag(name = "Cuentas y Saldos", description = "Búsqueda de cuentas bancarias y consulta de saldo")
-@ApiResponses({
-        @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
-                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-        @ApiResponse(responseCode = "401", description = "Falta el token Bearer o es inválido/expirado",
-                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-        @ApiResponse(responseCode = "403", description = "La cuenta no pertenece al cliente autenticado",
-                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-})
+@ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+@ApiResponse(responseCode = "401", description = "Falta el token Bearer o es inválido/expirado",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+@ApiResponse(responseCode = "403", description = "La cuenta no pertenece al cliente autenticado",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
 public class CuentaController {
 
     private final CuentaService cuentaService;
@@ -67,11 +64,9 @@ public class CuentaController {
     }
 
     @Operation(summary = "Consultar saldo de una cuenta", description = "Devuelve el desglose de saldos de la cuenta indicada en el cuerpo.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Saldo consultado"),
-            @ApiResponse(responseCode = "404", description = "Cuenta no encontrada (solo visible para el ejecutivo)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Saldo consultado")
+    @ApiResponse(responseCode = "404", description = "Cuenta no encontrada (solo visible para el ejecutivo)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/saldo", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<SaldoResponse>> consultarSaldo(@Valid @RequestBody CuentaSaldoRequest request) {
         log.info("Petición POST /api/v1/cuentas/saldo");
@@ -83,13 +78,11 @@ public class CuentaController {
 
     @Operation(summary = "Depositar saldo a una cuenta (solo ejecutivo)",
             description = "Abona saldo a una cuenta activa para que el cliente pueda realizar transacciones.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Depósito aplicado"),
-            @ApiResponse(responseCode = "404", description = "Cuenta no encontrada",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "422", description = "La cuenta no está activa",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Depósito aplicado")
+    @ApiResponse(responseCode = "404", description = "Cuenta no encontrada",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "422", description = "La cuenta no está activa",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/deposito", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<SaldoResponse>> depositar(@Valid @RequestBody DepositoRequest request) {
         log.info("Petición POST /api/v1/cuentas/deposito");

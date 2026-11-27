@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Catálogo del SIMULADOR de GestoPago (gestopago.modo=simulado). Misma estructura que getProductList.do.
+  tipoFront: 1 = recarga, 2 = pago de servicio, 4 = consulta de referencia, 3 = no operable en esta plataforma.
+  idCatTipoServicio define la categoría (CategoriaServicioEnum); 10 y 11 usan teléfono fijo.
+  Telcel (133, producto 582) y Unefon (116, producto 308) son los ids del sandbox documentado de GestoPago;
+  el resto usa ids 9xxx propios del simulador para no tomar el logotipo de otro servicio real.
+-->
+<RESPONSE>
+  <MENSAJE><CODIGO>1</CODIGO><TEXTO>Catalogo simulado</TEXTO></MENSAJE>
+  <PRODUCTOS>
+    <producto idProducto="580" idServicio="133" idCatTipoServicio="2" tipoFront="1" producto="Telcel $10" servicio="Telcel" precio="10.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="581" idServicio="133" idCatTipoServicio="2" tipoFront="1" producto="Telcel $20" servicio="Telcel" precio="20.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="582" idServicio="133" idCatTipoServicio="2" tipoFront="1" producto="Telcel $50" servicio="Telcel" precio="50.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="583" idServicio="133" idCatTipoServicio="2" tipoFront="1" producto="Telcel $100" servicio="Telcel" precio="100.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="584" idServicio="133" idCatTipoServicio="2" tipoFront="1" producto="Telcel $200" servicio="Telcel" precio="200.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+
+    <producto idProducto="308" idServicio="116" idCatTipoServicio="4" tipoFront="1" producto="Unefon $30" servicio="Unefon" precio="30.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="309" idServicio="116" idCatTipoServicio="4" tipoFront="1" producto="Unefon $50" servicio="Unefon" precio="50.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="310" idServicio="116" idCatTipoServicio="4" tipoFront="1" producto="Unefon $100" servicio="Unefon" precio="100.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+
+    <producto idProducto="9101" idServicio="9101" idCatTipoServicio="1" tipoFront="1" producto="Movistar $20" servicio="Movistar" precio="20.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="9102" idServicio="9101" idCatTipoServicio="1" tipoFront="1" producto="Movistar $50" servicio="Movistar" precio="50.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="9103" idServicio="9101" idCatTipoServicio="1" tipoFront="1" producto="Movistar $100" servicio="Movistar" precio="100.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+
+    <producto idProducto="9111" idServicio="9111" idCatTipoServicio="3" tipoFront="1" producto="AT&amp;T $50" servicio="AT&amp;T" precio="50.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+    <producto idProducto="9112" idServicio="9111" idCatTipoServicio="3" tipoFront="1" producto="AT&amp;T $100" servicio="AT&amp;T" precio="100.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+
+    <producto idProducto="9121" idServicio="9121" idCatTipoServicio="12" tipoFront="1" producto="Virgin Mobile $50" servicio="Virgin Mobile" precio="50.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+
+    <producto idProducto="9201" idServicio="9201" idCatTipoServicio="5" tipoFront="2" producto="Pago de recibo de luz" servicio="CFE" precio="0.00" tipoReferencia="c" hasDigitoVerificador="false" showAyuda="true">
+      <legend>Escribe los 30 dígitos del número de servicio que aparece en tu recibo de luz.</legend>
+    </producto>
+    <producto idProducto="9202" idServicio="9201" idCatTipoServicio="5" tipoFront="4" producto="Consulta de saldo CFE" servicio="CFE" precio="0.00" tipoReferencia="c" hasDigitoVerificador="false" showAyuda="true"/>
+
+    <producto idProducto="9211" idServicio="9211" idCatTipoServicio="5" tipoFront="2" producto="Pago de recibo Telmex" servicio="Telmex" precio="0.00" tipoReferencia="c" hasDigitoVerificador="false" showAyuda="true">
+      <legend>Escribe tu número telefónico a 10 dígitos como aparece en el recibo.</legend>
+    </producto>
+    <producto idProducto="9212" idServicio="9211" idCatTipoServicio="5" tipoFront="4" producto="Consulta de saldo Telmex" servicio="Telmex" precio="0.00" tipoReferencia="c" hasDigitoVerificador="false" showAyuda="true"/>
+
+    <producto idProducto="9221" idServicio="9221" idCatTipoServicio="5" tipoFront="2" producto="Pago de televisión e internet" servicio="Izzi" precio="0.00" tipoReferencia="a" hasDigitoVerificador="false" showAyuda="false">
+      <legend>Usa el número de cuenta de tu estado de cuenta.</legend>
+    </producto>
+
+    <producto idProducto="9231" idServicio="9231" idCatTipoServicio="15" tipoFront="2" producto="Pago de derechos de agua" servicio="SACMEX" precio="0.00" tipoReferencia="c" hasDigitoVerificador="false" showAyuda="true">
+      <legend>Escribe el número de cuenta de tu boleta de agua.</legend>
+    </producto>
+    <producto idProducto="9232" idServicio="9231" idCatTipoServicio="15" tipoFront="4" producto="Consulta de adeudo SACMEX" servicio="SACMEX" precio="0.00" tipoReferencia="c" hasDigitoVerificador="false" showAyuda="true"/>
+
+    <producto idProducto="9241" idServicio="9241" idCatTipoServicio="7" tipoFront="2" producto="Pago de tenencia" servicio="Tesorería CDMX" precio="0.00" tipoReferencia="a" hasDigitoVerificador="false" showAyuda="false">
+      <legend>Usa la línea de captura de tu formato de pago.</legend>
+    </producto>
+
+    <producto idProducto="9301" idServicio="9301" idCatTipoServicio="11" tipoFront="1" producto="Tarjeta de regalo $200" servicio="Spotify" precio="200.00" tipoReferencia="n" hasDigitoVerificador="false" showAyuda="false"/>
+
+    <producto idProducto="9901" idServicio="9901" idCatTipoServicio="9" tipoFront="3" producto="Venta por catálogo" servicio="Catálogo" precio="0.00" tipoReferencia="a" hasDigitoVerificador="false" showAyuda="false"/>
+  </PRODUCTOS>
+</RESPONSE>

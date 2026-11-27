@@ -80,6 +80,14 @@ public class ProductoListResponse implements Serializable {
     private String origenDatos;
 
     /**
+     * Modo del procesador de pagos que atiende el catálogo y las transacciones: REAL (GestoPago) o SIMULADO
+     * (simulador interno, gestopago.modo=simulado). Las apps lo muestran para que nadie confunda una simulación con
+     * operaciones reales.
+     */
+    @JsonProperty("modoProveedor")
+    private String modoProveedor;
+
+    /**
      * Colección de productos retornados.
      */
     @JsonProperty("productos")

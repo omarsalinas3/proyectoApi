@@ -68,6 +68,21 @@ public class GestoPagoCifrador {
         }
     }
 
+    /**
+     * Descifra un valor {@code signed}. Lo usa el simulador de GestoPago para leer el payload igual que lo haría el
+     * proveedor; el flujo real nunca descifra.
+     */
+    @SuppressWarnings({"java:S5542", "java:S6432"}) // mismo esquema que exige GestoPago; ver la nota de la clase
+    public String descifrar(String textoCifrado) {
+        try {
+            Cipher cipher = Cipher.getInstance(TRANSFORMACION);
+            cipher.init(Cipher.DECRYPT_MODE, llave, iv);
+            return new String(cipher.doFinal(Base64.getDecoder().decode(textoCifrado)), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException | RuntimeException e) {
+            throw new CifradoGestoPagoException("No fue posible descifrar la petición", e);
+        }
+    }
+
     private static byte[] decodificar(String base64, String propiedad) {
         if (base64 == null || base64.isBlank()) {
             throw new IllegalStateException(propiedad + " es obligatorio");

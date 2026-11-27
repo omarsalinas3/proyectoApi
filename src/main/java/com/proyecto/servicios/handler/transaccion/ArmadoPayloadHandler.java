@@ -2,6 +2,7 @@ package com.proyecto.servicios.handler.transaccion;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.proyecto.servicios.enums.TipoOperacionEnum;
 import com.proyecto.servicios.entity.producto.ProductoCatalogoEntity;
 import com.proyecto.servicios.exception.ProductoNoDisponibleException;
 import com.proyecto.servicios.exception.ValidacionNegocioException;
@@ -84,6 +85,14 @@ public class ArmadoPayloadHandler implements PasoTransaccionHandler {
                 .orElseThrow(() -> new ProductoNoDisponibleException(String.format(
                         "El producto %d del servicio %d no existe en el catálogo; consulte GET /api/v1/productos",
                         request.getIdProducto(), request.getIdServicio())));
+
+        TipoOperacionEnum operacion = TipoOperacionEnum.desde(producto.getTipoFront());
+        if (producto.getTipoFront() != null && operacion != TipoOperacionEnum.RECARGA && operacion != TipoOperacionEnum.PAGO_SERVICIO) {
+            throw new ProductoNoDisponibleException(String.format("\"%s\" no se puede pagar en esta plataforma: %s", nombre(producto),
+                    operacion == TipoOperacionEnum.CONSULTA_REFERENCIA
+                            ? "es el producto de consulta de la referencia; pague con el producto de pago del servicio"
+                            : "es un tipo de operación que no se ofrece"));
+        }
 
         BigDecimal monto = request.getMonto().setScale(2, RoundingMode.HALF_UP);
         boolean pagoDeServicio = Integer.valueOf(TIPO_FRONT_PAGO_SERVICIO).equals(producto.getTipoFront());

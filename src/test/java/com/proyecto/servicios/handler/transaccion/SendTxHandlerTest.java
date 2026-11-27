@@ -31,6 +31,7 @@ class SendTxHandlerTest {
     @Mock private SaldoHandler saldoHandler;
     @Mock private DosFactoresHandler dosFactoresHandler;
     @Mock private ArmadoPayloadHandler armadoPayloadHandler;
+    @Mock private ReferenciaVerificadaHandler referenciaVerificadaHandler;
     @Mock private CifradoPeticionHandler cifradoPeticionHandler;
     @Mock private TokenHandler tokenHandler;
     @Mock private RegistroTransaccion registroTransaccion;
@@ -60,12 +61,13 @@ class SendTxHandlerTest {
         TransaccionResponse respuesta = sendTxHandler.ejecutar(request, cliente);
 
         assertSame(exitosa, respuesta);
-        InOrder orden = inOrder(clienteActivoHandler, saldoHandler, dosFactoresHandler, armadoPayloadHandler,
+        InOrder orden = inOrder(clienteActivoHandler, saldoHandler, dosFactoresHandler, armadoPayloadHandler, referenciaVerificadaHandler,
                 cifradoPeticionHandler, tokenHandler, registroTransaccion, envioTransaccionHandler, resultadoTransaccionHandler);
         orden.verify(clienteActivoHandler).manejar(any());
         orden.verify(saldoHandler).manejar(any());
         orden.verify(dosFactoresHandler).manejar(any());
         orden.verify(armadoPayloadHandler).manejar(any());
+        orden.verify(referenciaVerificadaHandler).manejar(any());
         orden.verify(cifradoPeticionHandler).manejar(any());
         orden.verify(tokenHandler).manejar(any());
         orden.verify(registroTransaccion).reservar(any());

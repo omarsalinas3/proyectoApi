@@ -53,6 +53,11 @@ import java.util.stream.Collectors;
 @SuppressWarnings("java:S6539")
 public class GlobalExceptionHandler {
 
+    private static final String DETALLE_VALIDACION =
+            "La petición tiene %d campo(s) con errores de validación; revise 'errores'";
+    private static final String CUERPO_OBLIGATORIO =
+            "El cuerpo de la petición es obligatorio y debe ser un objeto JSON válido";
+
     // ─────────────────────────────
     // 400 - DATOS DE ENTRADA
     // ─────────────────────────────
@@ -72,7 +77,7 @@ public class GlobalExceptionHandler {
         }
         log.warn("Datos de entrada inválidos: {}", errores);
         return construir(CodigoRespuestaEnum.ERROR_PARAMETRO_INVALIDO,
-                String.format("La petición tiene %d campo(s) con errores de validación; revise 'errores'", errores.size()),
+                String.format(DETALLE_VALIDACION, errores.size()),
                 errores, HttpStatus.BAD_REQUEST);
     }
 
@@ -86,7 +91,7 @@ public class GlobalExceptionHandler {
                         (a, b) -> a + "; " + b, TreeMap::new));
         log.warn("Restricciones de validación incumplidas: {}", errores);
         return construir(CodigoRespuestaEnum.ERROR_PARAMETRO_INVALIDO,
-                String.format("La petición tiene %d campo(s) con errores de validación; revise 'errores'", errores.size()),
+                String.format(DETALLE_VALIDACION, errores.size()),
                 errores, HttpStatus.BAD_REQUEST);
     }
 
@@ -101,7 +106,7 @@ public class GlobalExceptionHandler {
                         (a, b) -> a + "; " + b)));
         log.warn("Parámetros inválidos: {}", errores);
         return construir(CodigoRespuestaEnum.ERROR_PARAMETRO_INVALIDO,
-                String.format("La petición tiene %d campo(s) con errores de validación; revise 'errores'", errores.size()),
+                String.format(DETALLE_VALIDACION, errores.size()),
                 errores, HttpStatus.BAD_REQUEST);
     }
 
@@ -117,18 +122,18 @@ public class GlobalExceptionHandler {
         String detalle;
         Map<String, String> errores = null;
 
-        if (causa instanceof MismatchedInputException mie && mie.getPath().isEmpty()) {
-            detalle = "El cuerpo de la petición es obligatorio y debe ser un objeto JSON válido";
-        } else if (causa instanceof MismatchedInputException mie) {
-            String campo = rutaJson(mie);
-            String motivo = String.format("Debe ser %s", descripcionTipo(mie.getTargetType()));
-            errores = Map.of(campo, motivo);
-            detalle = String.format("El campo '%s' tiene un tipo de dato o formato inválido", campo);
-        } else if (causa instanceof JsonProcessingException jpe && jpe.getLocation() != null) {
-            detalle = String.format("El cuerpo de la petición no es un JSON válido (línea %d, columna %d). "
-                    + "Revise comillas, comas y llaves", jpe.getLocation().getLineNr(), jpe.getLocation().getColumnNr());
-        } else {
-            detalle = "El cuerpo de la petición es obligatorio y debe ser un objeto JSON válido";
+        switch (causa) {
+            case MismatchedInputException mie when mie.getPath().isEmpty() -> detalle = CUERPO_OBLIGATORIO;
+            case MismatchedInputException mie -> {
+                String campo = rutaJson(mie);
+                String motivo = String.format("Debe ser %s", descripcionTipo(mie.getTargetType()));
+                errores = Map.of(campo, motivo);
+                detalle = String.format("El campo '%s' tiene un tipo de dato o formato inválido", campo);
+            }
+            case JsonProcessingException jpe when jpe.getLocation() != null ->
+                    detalle = String.format("El cuerpo de la petición no es un JSON válido (línea %d, columna %d). "
+                            + "Revise comillas, comas y llaves", jpe.getLocation().getLineNr(), jpe.getLocation().getColumnNr());
+            default -> detalle = CUERPO_OBLIGATORIO;
         }
         log.warn("Cuerpo de petición ilegible: {}", detalle);
         return construir(CodigoRespuestaEnum.ERROR_PARAMETRO_INVALIDO, detalle, errores, HttpStatus.BAD_REQUEST);
@@ -306,6 +311,28 @@ public class GlobalExceptionHandler {
     public ResponseEntity<RespuestaApi<Void>> handleCanalSeguro(CanalSeguroGestoPagoException ex) {
         log.error("Canal TLS con GestoPago rechazado: {}", OcultadorDatosSensibles.describir(ex.getCause() != null ? ex.getCause() : ex));
         return construir(CodigoRespuestaEnum.ERROR_CANAL_SEGURO, ex.getMessage(), null, HttpStatus.BAD_GATEWAY);
+    }
+
+    /**
+     * La referencia no tiene el formato esperado o GestoPago respondió que no es válida.
+     */
+    @ExceptionHandler(ReferenciaInvalidaException.class)
+    public ResponseEntity<RespuestaApi<Void>> handleReferenciaInvalida(ReferenciaInvalidaException ex) {
+        log.warn("Referencia rechazada (código {}): {}", ex.getCodigoProveedor(), ex.getMessage());
+        Map<String, String> errores = ex.getCodigoProveedor() == null
+                ? Map.of("referencia", ex.getMessage())
+                : Map.of("referencia", ex.getMessage(), "codigoProveedor", ex.getCodigoProveedor());
+        return construir(CodigoRespuestaEnum.ERROR_REFERENCIA_INVALIDA, ex.getMessage(), errores, HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    /**
+     * Pago de servicio sin una verificación de referencia válida, vigente y que coincida.
+     */
+    @ExceptionHandler(ReferenciaNoVerificadaException.class)
+    public ResponseEntity<RespuestaApi<Void>> handleReferenciaNoVerificada(ReferenciaNoVerificadaException ex) {
+        log.warn("Pago sin referencia validada: {}", ex.getMessage());
+        return construir(CodigoRespuestaEnum.ERROR_REFERENCIA_NO_VERIFICADA, ex.getMessage(),
+                Map.of("folioVerificacion", ex.getMessage()), HttpStatus.UNPROCESSABLE_ENTITY);
     }
 
     /**

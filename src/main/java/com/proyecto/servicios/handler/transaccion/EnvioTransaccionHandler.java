@@ -59,44 +59,68 @@ public class EnvioTransaccionHandler implements PasoTransaccionHandler {
         Map<String, String> formulario = Map.of(
                 GestoPagoTransaccionClient.PARAM_RANDOM, contexto.getRandom(),
                 GestoPagoTransaccionClient.PARAM_SIGNED, contexto.getPeticionCifrada());
-        String upc = contexto.getPayload() != null ? contexto.getPayload().getUpc() : String.valueOf(contexto.getTransaccionId());
+        Envio envio = new Envio(nombre, upcDe(contexto), liberarSiNoSeProceso);
         try {
             String xml = enviarRenovandoToken(contexto, operacion, formulario);
             contexto.setRespuestaXml(xml);
-            log.info("{} {} respondió: {}", nombre, upc, xml == null ? "(vacío)" : xml.replaceAll("\\s+", " "));
+            log.info("{} {} respondió: {}", nombre, envio.upc(), xml == null ? "(vacío)" : xml.replaceAll("\\s+", " "));
             contexto.setResultado(xmlParser.parsear(xml));
         } catch (TokenGestoPagoException e) {
-            if (liberarSiNoSeProceso) {
-                registro.registrarRechazada(contexto.getTransaccionId(), null, null);
-            }
+            liberarMonto(contexto, envio);
             throw e;
         } catch (ExternalServiceException e) {
-            if (e.getStatusCode() >= 400 && e.getStatusCode() < 500) {
-                if (liberarSiNoSeProceso) {
-                    registro.registrarRechazada(contexto.getTransaccionId(), null, null);
-                }
-                throw new ExternalServiceException("El procesador de pagos rechazó la petición " + nombre + " (HTTP "
-                        + e.getStatusCode() + ")" + (liberarSiNoSeProceso ? "; el monto no fue cargado" : ""), e, e.getStatusCode());
-            }
-            log.error("{} {} sin resultado confirmado (HTTP {} / respuesta inválida): {}", nombre, upc, e.getStatusCode(), e.getMessage());
-            contexto.setResultado(null);
+            manejarErrorHttp(contexto, envio, e);
         } catch (FeignException | ExternalServiceTimeoutException e) {
-            if (esFalloDeHandshake(e)) {
-                // El handshake TLS ocurre antes de escribir la petición: GestoPago nunca la recibió
-                log.error("{} {} no enviado: falló el handshake TLS con GestoPago", nombre, upc);
-                if (liberarSiNoSeProceso) {
-                    registro.registrarRechazada(contexto.getTransaccionId(), null, null);
-                }
-                throw new CanalSeguroGestoPagoException("No fue posible establecer un canal seguro con el procesador de pagos"
-                        + (liberarSiNoSeProceso ? "; el monto no fue cargado" : ""), e);
-            }
-            // RetryableException (timeout de lectura, conexión cortada) es un FeignException
-            log.error("{} {} sin respuesta de GestoPago ({}): queda pendiente de confirmación", nombre, upc, e.getClass().getSimpleName());
-            contexto.setResultado(null);
+            manejarSinRespuesta(contexto, envio, e);
         }
     }
 
-    static boolean esFalloDeHandshake(Throwable error) {
+    /** Datos del envío en curso que necesitan los manejadores de error. */
+    private record Envio(String nombre, String upc, boolean liberarSiNoSeProceso) {
+
+        String sufijoMonto() {
+            return liberarSiNoSeProceso ? "; el monto no fue cargado" : "";
+        }
+    }
+
+    private static String upcDe(ContextoTransaccion contexto) {
+        return contexto.getPayload() != null ? contexto.getPayload().getUpc() : String.valueOf(contexto.getTransaccionId());
+    }
+
+    private void liberarMonto(ContextoTransaccion contexto, Envio envio) {
+        if (envio.liberarSiNoSeProceso()) {
+            registro.registrarRechazada(contexto.getTransaccionId(), null, null);
+        }
+    }
+
+    /** Un 4xx significa que GestoPago no procesó la operación; un 5xx o una respuesta ilegible dejan el resultado incierto. */
+    private void manejarErrorHttp(ContextoTransaccion contexto, Envio envio, ExternalServiceException e) {
+        if (e.getStatusCode() >= 400 && e.getStatusCode() < 500) {
+            liberarMonto(contexto, envio);
+            throw new ExternalServiceException("El procesador de pagos rechazó la petición " + envio.nombre() + " (HTTP "
+                    + e.getStatusCode() + ")" + envio.sufijoMonto(), e, e.getStatusCode());
+        }
+        log.error("{} {} sin resultado confirmado (HTTP {} / respuesta inválida): {}", envio.nombre(), envio.upc(),
+                e.getStatusCode(), e.getMessage());
+        contexto.setResultado(null);
+    }
+
+    /** Un fallo de handshake TLS libera el monto; cualquier otro corte deja la transacción pendiente de confirmación. */
+    private void manejarSinRespuesta(ContextoTransaccion contexto, Envio envio, RuntimeException e) {
+        if (esFalloDeHandshake(e)) {
+            // El handshake TLS ocurre antes de escribir la petición: GestoPago nunca la recibió
+            log.error("{} {} no enviado: falló el handshake TLS con GestoPago", envio.nombre(), envio.upc());
+            liberarMonto(contexto, envio);
+            throw new CanalSeguroGestoPagoException("No fue posible establecer un canal seguro con el procesador de pagos"
+                    + envio.sufijoMonto(), e);
+        }
+        // RetryableException (timeout de lectura, conexión cortada) es un FeignException
+        log.error("{} {} sin respuesta de GestoPago ({}): queda pendiente de confirmación", envio.nombre(), envio.upc(),
+                e.getClass().getSimpleName());
+        contexto.setResultado(null);
+    }
+
+    public static boolean esFalloDeHandshake(Throwable error) {
         for (Throwable causa = error; causa != null; causa = causa.getCause()) {
             if (causa instanceof SSLHandshakeException) {
                 return true;

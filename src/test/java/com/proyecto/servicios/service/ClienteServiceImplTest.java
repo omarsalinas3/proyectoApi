@@ -10,13 +10,11 @@ import org.springframework.data.jpa.domain.Specification;
 import com.proyecto.servicios.entity.cliente.CuentaEntity;
 import com.proyecto.servicios.entity.cliente.DomicilioEntity;
 import com.proyecto.servicios.entity.cliente.LoginEntity;
-import com.proyecto.servicios.entity.cliente.SaldoEntity;
 import com.proyecto.servicios.entity.cliente.UsuarioEntity;
 import com.proyecto.servicios.exception.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.CorreoDuplicadoException;
 import com.proyecto.servicios.exception.CurpDuplicadaException;
 import com.proyecto.servicios.exception.RfcDuplicadoException;
-import com.proyecto.servicios.exception.UsuarioDuplicadoException;
 import com.proyecto.servicios.exception.ValidacionNegocioException;
 import com.proyecto.servicios.mapper.ClienteMapper;
 import com.proyecto.servicios.model.cliente.dto.DomicilioDTO;
@@ -36,8 +34,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import org.springframework.test.util.ReflectionTestUtils;
+
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -76,6 +77,7 @@ class ClienteServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(clienteService, "zonaHoraria", ZoneId.of("America/Mexico_City"));
         DomicilioDTO domicilioDTO = DomicilioDTO.builder()
                 .calle("Av. Reforma")
                 .numeroExterior("123")

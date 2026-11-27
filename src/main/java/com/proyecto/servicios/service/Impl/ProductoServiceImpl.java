@@ -14,6 +14,7 @@ import com.proyecto.servicios.model.producto.response.ProductoListResponse;
 import com.proyecto.servicios.model.producto.xml.ResponseXml;
 import com.proyecto.servicios.repositorys.producto.ProductoCatalogoRepository;
 import com.proyecto.servicios.service.ProductoService;
+import com.proyecto.servicios.util.EnriquecedorCatalogo;
 import com.proyecto.servicios.util.OcultadorDatosSensibles;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Service;
 import java.io.StringReader;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,6 +59,7 @@ public class ProductoServiceImpl implements ProductoService {
     private static final int CODIGO_EXITO_GESTOPAGO = 1;
 
     private final ProductosClient productosClient;
+    private final EnriquecedorCatalogo enriquecedor;
     private final ProductoMapper productoMapper;
     private final ProductoCatalogoRepository productoCatalogoRepository;
     private final RedisTemplate<String, Object> redisTemplate;
@@ -76,10 +79,12 @@ public class ProductoServiceImpl implements ProductoService {
     @Autowired
     public ProductoServiceImpl(
             ProductosClient productosClient,
+            EnriquecedorCatalogo enriquecedor,
             ProductoMapper productoMapper,
             @Autowired(required = false) ProductoCatalogoRepository productoCatalogoRepository,
             @Autowired(required = false) RedisTemplate<String, Object> redisTemplate) {
         this.productosClient = productosClient;
+        this.enriquecedor = enriquecedor;
         this.productoMapper = productoMapper;
         this.productoCatalogoRepository = productoCatalogoRepository;
         this.redisTemplate = redisTemplate;
@@ -95,9 +100,9 @@ public class ProductoServiceImpl implements ProductoService {
         return p -> p != null && Objects.equals(p.getTipoFront(), tipoFront);
     }
 
-    public static final Predicate<ProductoItemDTO> esTipoFront1 = esTipoFront(1);
-    public static final Predicate<ProductoItemDTO> esTipoFront2 = esTipoFront(2);
-    public static final Predicate<ProductoItemDTO> esTipoFront3 = esTipoFront(3);
+    public static final Predicate<ProductoItemDTO> ES_TIPO_FRONT_1 = esTipoFront(1);
+    public static final Predicate<ProductoItemDTO> ES_TIPO_FRONT_2 = esTipoFront(2);
+    public static final Predicate<ProductoItemDTO> ES_TIPO_FRONT_3 = esTipoFront(3);
 
     /**
      * Devuelve el catálogo consultando a GestoPago como máximo una vez por intervalo.
@@ -108,6 +113,12 @@ public class ProductoServiceImpl implements ProductoService {
      */
     @Override
     public ProductoListResponse consultarListaProductos() {
+        ProductoListResponse catalogo = obtenerCatalogo();
+        enriquecedor.enriquecer(catalogo.getProductos());
+        return catalogo;
+    }
+
+    private ProductoListResponse obtenerCatalogo() {
         ProductoListResponse local = catalogoLocalVigente();
         if (local != null) {
             return local;
@@ -120,7 +131,7 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     private ProductoListResponse catalogoLocalVigente() {
-        LocalDateTime limite = LocalDateTime.now().minusHours(intervaloMinimoHoras);
+        LocalDateTime limite = LocalDateTime.now(ZoneId.systemDefault()).minusHours(intervaloMinimoHoras);
         // Un intento fallido también cuenta: GestoPago lo contabiliza igual aunque no haya respondido
         boolean consultaRemotaReciente = ultimaConsultaRemota != null && ultimaConsultaRemota.isAfter(limite);
         LocalDateTime ultimaActualizacion = ultimaActualizacionEnBaseDeDatos();
@@ -133,7 +144,7 @@ public class ProductoServiceImpl implements ProductoService {
             local = leerDesdeBaseDeDatos();
         }
         if (local == null) {
-            LocalDateTime siguiente = (ultimaConsultaRemota != null ? ultimaConsultaRemota : LocalDateTime.now())
+            LocalDateTime siguiente = (ultimaConsultaRemota != null ? ultimaConsultaRemota : LocalDateTime.now(ZoneId.systemDefault()))
                     .plusHours(intervaloMinimoHoras);
             throw new ExternalServiceException(String.format("El catálogo no está disponible por ahora; GestoPago se "
                     + "volverá a consultar después de %s para no exceder su límite de consultas diarias", siguiente), 503);
@@ -154,7 +165,7 @@ public class ProductoServiceImpl implements ProductoService {
 
     private ProductoListResponse consultarServicioRemoto() {
         long tiempoInicio = System.currentTimeMillis();
-        ultimaConsultaRemota = LocalDateTime.now();
+        ultimaConsultaRemota = LocalDateTime.now(ZoneId.systemDefault());
         log.info("Iniciando consulta resiliente de catálogo de productos");
 
         try {
@@ -163,19 +174,16 @@ public class ProductoServiceImpl implements ProductoService {
             long tiempoTotal = System.currentTimeMillis() - tiempoInicio;
 
             if (rawResponse == null || rawResponse.isBlank()) {
-                log.warn("El servicio remoto retornó respuesta vacía tras {} ms. Evaluando fallback...", tiempoTotal);
-                return obtenerDesdeFallback("Servicio remoto retornó contenido vacío");
+                // Lo atiende el catch general: así el respaldo (Redis → PostgreSQL) se intenta una sola vez
+                throw new ExternalServiceException(String.format(
+                        "Servicio remoto retornó contenido vacío tras %d ms", tiempoTotal), 502);
             }
 
-            // 2. Parsear respuesta XML con JAXB
+            // 2. Parsear respuesta XML con JAXB (ya trae origen SERVICIO_EXTERNO y fecha de consulta)
             ProductoListResponse response = parsearRespuesta(rawResponse);
-            response.setOrigenDatos("SERVICIO_EXTERNO");
-            if (response.getFechaConsulta() == null) {
-                response.setFechaConsulta(LocalDateTime.now());
-            }
 
             log.info("Consumo de servicio externo exitoso en {} ms. Total de productos: {}",
-                    tiempoTotal, (response.getProductos() != null ? response.getProductos().size() : 0));
+                    tiempoTotal, response.getProductos().size());
 
             // 3. Persistir en Redis y en PostgreSQL en modo resiliente
             guardarEnRedis(response);
@@ -189,19 +197,20 @@ public class ProductoServiceImpl implements ProductoService {
         } catch (Exception ex) {
             log.warn("Fallo al consultar servicio remoto ({}: {}). Activando fallback escalonado...",
                     ex.getClass().getSimpleName(), OcultadorDatosSensibles.ocultar(ex.getMessage()));
-            return obtenerDesdeFallback(ex.getMessage(), ex);
+            return obtenerDesdeFallback(ex);
         }
     }
 
     @Override
     public ProductoAgrupadoResponse obtenerProductosAgrupadosPorTipoFront() {
         ProductoListResponse catalogo = consultarListaProductos();
-        List<ProductoItemDTO> productos = (catalogo.getProductos() != null) ? catalogo.getProductos() : Collections.emptyList();
+        // Todas las fuentes (GestoPago, Redis y PostgreSQL) entregan la lista y el código de respuesta informados
+        List<ProductoItemDTO> productos = catalogo.getProductos();
 
         // 1. Filtrado funcional usando Streams y Predicates específicos
-        List<ProductoItemDTO> grupoFront1 = productos.stream().filter(esTipoFront1).collect(Collectors.toList());
-        List<ProductoItemDTO> grupoFront2 = productos.stream().filter(esTipoFront2).collect(Collectors.toList());
-        List<ProductoItemDTO> grupoFront3 = productos.stream().filter(esTipoFront3).collect(Collectors.toList());
+        List<ProductoItemDTO> grupoFront1 = productos.stream().filter(ES_TIPO_FRONT_1).toList();
+        List<ProductoItemDTO> grupoFront2 = productos.stream().filter(ES_TIPO_FRONT_2).toList();
+        List<ProductoItemDTO> grupoFront3 = productos.stream().filter(ES_TIPO_FRONT_3).toList();
 
         // 2. Agrupación global con groupingBy sobre Stream
         Map<Integer, List<ProductoItemDTO>> grupos = productos.stream()
@@ -217,9 +226,7 @@ public class ProductoServiceImpl implements ProductoService {
         grupos.putIfAbsent(3, grupoFront3);
 
         // El codigoRespuesta del agrupado depende del origen del catálogo consultado
-        CodigoRespuestaEnum codigoRespuesta = (catalogo.getCodigoRespuesta() != null)
-                ? catalogo.getCodigoRespuesta()
-                : CodigoRespuestaEnum.EXITO;
+        CodigoRespuestaEnum codigoRespuesta = catalogo.getCodigoRespuesta();
 
         return ProductoAgrupadoResponse.builder()
                 .codigoRespuesta(codigoRespuesta)
@@ -227,7 +234,7 @@ public class ProductoServiceImpl implements ProductoService {
                 .mensaje("Productos agrupados exitosamente por tipoFront")
                 .origenDatos(catalogo.getOrigenDatos())
                 .totalRegistros((long) productos.size())
-                .fechaConsulta(LocalDateTime.now())
+                .fechaConsulta(LocalDateTime.now(ZoneId.systemDefault()))
                 .grupos(grupos)
                 .build();
     }
@@ -264,11 +271,8 @@ public class ProductoServiceImpl implements ProductoService {
                 return true;
             });
 
+            // unmarshal nunca devuelve null: entrega el objeto o lanza JAXBException
             ResponseXml responseXml = (ResponseXml) unmarshaller.unmarshal(new StringReader(sanitizedXml));
-
-            if (responseXml == null) {
-                throw new ExternalServiceException("El contenido XML deserializado resultó nulo", 502);
-            }
 
             String mensaje = "Operacion realizada con exito";
             if (responseXml.getMensaje() != null) {
@@ -288,7 +292,7 @@ public class ProductoServiceImpl implements ProductoService {
                     .codigo(CodigoRespuestaEnum.EXITO.getCodigo())
                     .mensaje(mensaje)
                     .totalRegistros((long) productos.size())
-                    .fechaConsulta(LocalDateTime.now())
+                    .fechaConsulta(LocalDateTime.now(ZoneId.systemDefault()))
                     .origenDatos("SERVICIO_EXTERNO")
                     .productos(productos)
                     .build();
@@ -317,7 +321,6 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     private String sanitizarXml(String xml) {
-        if (xml == null) return "";
         return xml.replaceAll("&(?!(amp|lt|gt|quot|apos|#\\d+|#x[0-9a-fA-F]+);)", "&amp;");
     }
 
@@ -346,32 +349,26 @@ public class ProductoServiceImpl implements ProductoService {
                     .codigo(CodigoRespuestaEnum.SIN_DATOS_EN_CACHE.getCodigo())
                     .mensaje(CodigoRespuestaEnum.SIN_DATOS_EN_CACHE.getDescripcion())
                     .totalRegistros(0L)
-                    .fechaConsulta(LocalDateTime.now())
+                    .fechaConsulta(LocalDateTime.now(ZoneId.systemDefault()))
                     .origenDatos("SIN_DATOS")
                     .productos(Collections.emptyList())
                     .build();
         }
 
-        // 4. Aplicar filtros opcionales con Streams y Predicates
-        List<ProductoItemDTO> productos = resultado.getProductos() != null
-                ? resultado.getProductos()
-                : Collections.emptyList();
-
-        productos = aplicarFiltros(productos, request);
+        // 4. Aplicar filtros opcionales con Streams y Predicates (Redis y PostgreSQL solo devuelven listas con datos)
+        List<ProductoItemDTO> productos = aplicarFiltros(enriquecedor.enriquecer(resultado.getProductos()), request);
 
         log.info("[POST] Catálogo entregado desde {}. Total tras filtros: {} productos",
                 resultado.getOrigenDatos(), productos.size());
 
-        CodigoRespuestaEnum codResp = (resultado.getCodigoRespuesta() != null)
-                ? resultado.getCodigoRespuesta()
-                : CodigoRespuestaEnum.EXITO;
+        CodigoRespuestaEnum codResp = resultado.getCodigoRespuesta();
 
         return ProductoListResponse.builder()
                 .codigoRespuesta(codResp)
                 .codigo(codResp.getCodigo())
                 .mensaje(resultado.getMensaje())
                 .totalRegistros((long) productos.size())
-                .fechaConsulta(LocalDateTime.now())
+                .fechaConsulta(LocalDateTime.now(ZoneId.systemDefault()))
                 .origenDatos(resultado.getOrigenDatos())
                 .productos(productos)
                 .build();
@@ -389,16 +386,16 @@ public class ProductoServiceImpl implements ProductoService {
             if (cached instanceof ProductoListResponse cachedResp
                     && cachedResp.getProductos() != null
                     && !cachedResp.getProductos().isEmpty()) {
-                log.info("[POST] Catálogo encontrado en CACHE REDIS. Total: {} productos",
+                log.info("Catálogo encontrado en CACHE REDIS. Total: {} productos",
                         cachedResp.getProductos().size());
                 cachedResp.setCodigoRespuesta(CodigoRespuestaEnum.DATOS_DESDE_CACHE);
                 cachedResp.setCodigo(CodigoRespuestaEnum.DATOS_DESDE_CACHE.getCodigo());
                 cachedResp.setOrigenDatos("CACHE_REDIS");
                 return cachedResp;
             }
-            log.debug("[POST] Redis consultado pero no hay datos disponibles con llave '{}'", redisCatalogKey);
+            log.debug("Redis consultado pero no hay datos disponibles con llave '{}'", redisCatalogKey);
         } catch (Exception ex) {
-            log.warn("[POST] Error al leer de Redis (se continúa con PostgreSQL): {}", ex.getMessage());
+            log.warn("Error al leer de Redis (se continúa con PostgreSQL): {}", ex.getMessage());
         }
         return null;
     }
@@ -414,20 +411,20 @@ public class ProductoServiceImpl implements ProductoService {
             List<ProductoCatalogoEntity> entidades = productoCatalogoRepository.findAll();
             if (!entidades.isEmpty()) {
                 List<ProductoItemDTO> dtos = productoMapper.entityListToDtoList(entidades);
-                log.info("[POST] Catálogo recuperado desde BASE DE DATOS PostgreSQL. Total: {} productos", dtos.size());
+                log.info("Catálogo recuperado desde BASE DE DATOS PostgreSQL. Total: {} productos", dtos.size());
                 return ProductoListResponse.builder()
                         .codigoRespuesta(CodigoRespuestaEnum.DATOS_DESDE_BASE_DE_DATOS)
                         .codigo(CodigoRespuestaEnum.DATOS_DESDE_BASE_DE_DATOS.getCodigo())
                         .mensaje(CodigoRespuestaEnum.DATOS_DESDE_BASE_DE_DATOS.getDescripcion())
                         .totalRegistros((long) dtos.size())
-                        .fechaConsulta(LocalDateTime.now())
+                        .fechaConsulta(LocalDateTime.now(ZoneId.systemDefault()))
                         .origenDatos("BASE_DE_DATOS")
                         .productos(dtos)
                         .build();
             }
-            log.debug("[POST] PostgreSQL consultado pero la tabla de catálogo está vacía.");
+            log.debug("PostgreSQL consultado pero la tabla de catálogo está vacía.");
         } catch (Exception ex) {
-            log.error("[POST] Error al leer de PostgreSQL: {}", ex.getMessage());
+            log.error("Error al leer de PostgreSQL: {}", ex.getMessage());
         }
         return null;
     }
@@ -440,7 +437,7 @@ public class ProductoServiceImpl implements ProductoService {
      * @return lista filtrada.
      */
     private List<ProductoItemDTO> aplicarFiltros(List<ProductoItemDTO> productos, ProductoConsultaRequest request) {
-        if (request == null || productos.isEmpty()) {
+        if (request == null) {
             return productos;
         }
 
@@ -467,7 +464,7 @@ public class ProductoServiceImpl implements ProductoService {
         return productos.stream()
                 .filter(Objects::nonNull)
                 .filter(filtroFinal)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // ===================================================================
@@ -479,7 +476,7 @@ public class ProductoServiceImpl implements ProductoService {
             if (redisTemplate != null) {
                 redisTemplate.opsForValue().set(redisCatalogKey, response, Duration.ofHours(redisTtlHours));
                 log.info("Catálogo de {} productos almacenado exitosamente en caché Redis (TTL: {}h)",
-                        (response.getProductos() != null ? response.getProductos().size() : 0), redisTtlHours);
+                        response.getProductos().size(), redisTtlHours);
             }
         } catch (Exception ex) {
             log.warn("No fue posible guardar en Redis (operando sin interrupción): {}", ex.getMessage());
@@ -488,7 +485,7 @@ public class ProductoServiceImpl implements ProductoService {
 
     private void guardarEnBaseDeDatos(List<ProductoItemDTO> productos) {
         try {
-            if (productoCatalogoRepository != null && productos != null && !productos.isEmpty()) {
+            if (productoCatalogoRepository != null && !productos.isEmpty()) {
                 List<ProductoCatalogoEntity> entidades = productoMapper.dtoListToEntityList(productos);
                 productoCatalogoRepository.saveAll(entidades);
                 log.info("Catálogo de {} productos respaldado exitosamente en PostgreSQL (tabla productos_catalogo)", entidades.size());
@@ -502,72 +499,37 @@ public class ProductoServiceImpl implements ProductoService {
     // ESTRATEGIA DE FALLBACK CON ENUM DE CÓDIGOS
     // ===================================================================
 
-    private ProductoListResponse obtenerDesdeFallback(String motivo) {
-        return obtenerDesdeFallback(motivo, null);
-    }
-
-    private ProductoListResponse obtenerDesdeFallback(String motivo, Throwable causaOriginal) {
-        // 1. Intentar recuperar desde Redis
-        try {
-            if (redisTemplate != null) {
-                Object cached = redisTemplate.opsForValue().get(redisCatalogKey);
-                if (cached instanceof ProductoListResponse cachedResp && cachedResp.getProductos() != null && !cachedResp.getProductos().isEmpty()) {
-                    log.info("Catálogo recuperado exitosamente desde CACHE REDIS (Modo Fallback)");
-                    cachedResp.setCodigoRespuesta(CodigoRespuestaEnum.DATOS_DESDE_CACHE);
-                    cachedResp.setCodigo(CodigoRespuestaEnum.DATOS_DESDE_CACHE.getCodigo());
-                    cachedResp.setOrigenDatos("CACHE_REDIS");
-                    return cachedResp;
-                }
-            }
-        } catch (Exception redisEx) {
-            log.warn("No fue posible leer de Redis durante fallback: {}", redisEx.getMessage());
+    /**
+     * Respaldo cuando GestoPago no entrega el catálogo: primero Redis y luego PostgreSQL. Sin copia local se propaga
+     * el timeout tal cual (504) o un 502 con la causa original.
+     */
+    private ProductoListResponse obtenerDesdeFallback(Exception causaOriginal) {
+        ProductoListResponse respaldo = leerDesdeRedis();
+        if (respaldo == null) {
+            respaldo = leerDesdeBaseDeDatos();
         }
-
-        // 2. Intentar recuperar desde PostgreSQL
-        try {
-            if (productoCatalogoRepository != null) {
-                List<ProductoCatalogoEntity> entidades = productoCatalogoRepository.findAll();
-                if (!entidades.isEmpty()) {
-                    List<ProductoItemDTO> dtos = productoMapper.entityListToDtoList(entidades);
-                    log.info("Catálogo recuperado exitosamente desde BASE DE DATOS PostgreSQL (Modo Fallback). Total: {}", dtos.size());
-                    return ProductoListResponse.builder()
-                            .codigoRespuesta(CodigoRespuestaEnum.DATOS_DESDE_BASE_DE_DATOS)
-                            .codigo(CodigoRespuestaEnum.DATOS_DESDE_BASE_DE_DATOS.getCodigo())
-                            .mensaje(CodigoRespuestaEnum.DATOS_DESDE_BASE_DE_DATOS.getDescripcion())
-                            .totalRegistros((long) dtos.size())
-                            .fechaConsulta(LocalDateTime.now())
-                            .origenDatos("BASE_DE_DATOS")
-                            .productos(dtos)
-                            .build();
-                }
-            }
-        } catch (Exception dbEx) {
-            log.error("Fallo al leer base de datos PostgreSQL durante fallback: {}", dbEx.getMessage());
+        if (respaldo != null) {
+            log.info("Catálogo atendido desde {} (modo fallback)", respaldo.getOrigenDatos());
+            return respaldo;
         }
-
-        // 3. Si no hay datos, propagar la excepción
         if (causaOriginal instanceof ExternalServiceTimeoutException timeoutEx) {
             throw timeoutEx;
         }
-        if (causaOriginal != null) {
-            throw new ExternalServiceException("Servicio externo no disponible y no se encontraron datos en caché/BD: " + motivo, causaOriginal, 502);
-        }
-        throw new ExternalServiceException("Servicio externo no disponible y no se encontraron datos en caché/BD: " + motivo, 502);
+        throw new ExternalServiceException("Servicio externo no disponible y no se encontraron datos en caché/BD: "
+                + causaOriginal.getMessage(), causaOriginal, 502);
     }
 
     @Override
     public ProductoListResponse consultarProductosParaFrontend() {
         log.info("Consultando productos ordenados ascendentemente para el frontend");
         ProductoListResponse response = consultarListaProductos();
-        if (response != null && response.getProductos() != null) {
-            List<ProductoItemDTO> ordenados = new ArrayList<>(response.getProductos());
-            ordenados.sort(java.util.Comparator.comparing(
-                    p -> p.getProducto() != null ? p.getProducto() : "",
-                    String.CASE_INSENSITIVE_ORDER
-            ));
-            response.setProductos(ordenados);
-            response.setMensaje("Catálogo para frontend ordenado ascendentemente");
-        }
+        List<ProductoItemDTO> ordenados = new ArrayList<>(response.getProductos());
+        ordenados.sort(java.util.Comparator.comparing(
+                p -> p.getProducto() != null ? p.getProducto() : "",
+                String.CASE_INSENSITIVE_ORDER
+        ));
+        response.setProductos(ordenados);
+        response.setMensaje("Catálogo para frontend ordenado ascendentemente");
         return response;
     }
 }

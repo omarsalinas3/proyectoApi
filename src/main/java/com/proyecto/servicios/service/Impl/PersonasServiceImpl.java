@@ -7,68 +7,65 @@ import com.proyecto.servicios.model.PersonaResponse;
 import com.proyecto.servicios.model.PersonasRequest;
 import com.proyecto.servicios.repositorys.sf.PersonasRepository;
 import com.proyecto.servicios.service.PersonaService;
-import lombok.extern.slf4j.Slf4j;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
 @Service
-@Slf4j
+@RequiredArgsConstructor
 public class PersonasServiceImpl implements PersonaService {
-    @Autowired
-    private PersonasRepository personasRepository;
+
+    private static final String MENSAJE_NO_EXISTE = "La persona no existe ";
+
+    private final PersonasRepository personasRepository;
+
     @Override
     public PersonaResponse creaPersona(PersonasRequest personasRequest) {
-        PersonaResponse person=new PersonaResponse();
-     Personas persona=new Personas();
-     persona.setNombre(personasRequest.getNombre());
-     persona.setApellidoMaterno(personasRequest.getApellidoMaterno());
-     persona.setApellidoP(personasRequest.getApellidoP());
-     personasRepository.save(persona);
-     person.setCodigo(1);
-     person.setMensaje("Exito");
-     BeanUtils.copyProperties(persona,person);
+        Personas persona = new Personas();
+        persona.setNombre(personasRequest.getNombre());
+        persona.setApellidoMaterno(personasRequest.getApellidoMaterno());
+        persona.setApellidoP(personasRequest.getApellidoP());
+        personasRepository.save(persona);
 
-     return person;
+        PersonaResponse respuesta = new PersonaResponse();
+        respuesta.setCodigo(1);
+        respuesta.setMensaje("Exito");
+        BeanUtils.copyProperties(persona, respuesta);
+        return respuesta;
     }
 
     @Override
     public GenericResponse eliminaPersona(EliminaPersonaRequest eliminaPersonaRequest) {
-        GenericResponse genericResponse=new GenericResponse();
-
-        Optional<Personas> existePersona=personasRepository.findByNombre(eliminaPersonaRequest.getNombre());
-        if(existePersona.isPresent()){
-            Personas personaElimina=existePersona.get();
-            personasRepository.delete(personaElimina);
-            genericResponse.setCodigo(0);
-            genericResponse.setMensaje("La persona ha sido eliminada correctamente");
-
-        }else{
-            genericResponse.setCodigo(1);
-            genericResponse.setMensaje("La persona no existe ");
+        GenericResponse respuesta = new GenericResponse();
+        Optional<Personas> existePersona = personasRepository.findByNombre(eliminaPersonaRequest.getNombre());
+        if (existePersona.isPresent()) {
+            personasRepository.delete(existePersona.get());
+            respuesta.setCodigo(0);
+            respuesta.setMensaje("La persona ha sido eliminada correctamente");
+        } else {
+            respuesta.setCodigo(1);
+            respuesta.setMensaje(MENSAJE_NO_EXISTE);
         }
-       return genericResponse;
-
+        return respuesta;
     }
 
     @Override
     public GenericResponse actualizaPersona(PersonasRequest personasRequest) {
-        GenericResponse genericResponse=new GenericResponse();
-        Optional<Personas> existePersona=personasRepository.findByNombre(personasRequest.getNombre());
-        if(existePersona.isPresent()){
-            Personas personaActualiza=existePersona.get();
+        GenericResponse respuesta = new GenericResponse();
+        Optional<Personas> existePersona = personasRepository.findByNombre(personasRequest.getNombre());
+        if (existePersona.isPresent()) {
+            Personas personaActualiza = existePersona.get();
             personaActualiza.setApellidoP(personasRequest.getApellidoP());
             personaActualiza.setApellidoMaterno(personasRequest.getApellidoMaterno());
             personasRepository.save(personaActualiza);
-            genericResponse.setCodigo(0);
-            genericResponse.setMensaje("la persona ha sido actualizada correctamente");
-
-        }else{
-            genericResponse.setCodigo(1);
-            genericResponse.setMensaje("La persona no existe ");
+            respuesta.setCodigo(0);
+            respuesta.setMensaje("la persona ha sido actualizada correctamente");
+        } else {
+            respuesta.setCodigo(1);
+            respuesta.setMensaje(MENSAJE_NO_EXISTE);
         }
-        return genericResponse;
+        return respuesta;
     }
 }

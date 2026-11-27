@@ -26,6 +26,11 @@ public interface ProductoCatalogoRepository extends JpaRepository<ProductoCatalo
     List<ProductoCatalogoEntity> findByTipoFront(Integer tipoFront);
 
     /**
+     * Productos de un servicio (por ejemplo, su producto de pago y su producto de consulta de referencia).
+     */
+    List<ProductoCatalogoEntity> findByIdServicio(Integer idServicio);
+
+    /**
      * Fecha de la última vez que se guardó el catálogo traído de GestoPago.
      *
      * @return fecha más reciente, o {@code null} si la tabla está vacía.

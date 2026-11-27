@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -44,22 +43,20 @@ public class LayawayClienteController {
                     + "preservando CURP/RFC (bandera 2) o baja lógica (bandera 3). Las banderas 2 y 3 requieren el token de "
                     + "POST /api/v1/auth/login (botón Authorize) y solo permiten operar sobre el propio clienteId."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Bandera 1: cliente registrado y cuenta aperturada"),
-            @ApiResponse(responseCode = "200", description = "Banderas 2 y 3: cliente actualizado o dado de baja"),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "401", description = "Banderas 2 y 3: falta el token Bearer o es inválido/expirado",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "403", description = "Banderas 2 y 3: el clienteId no corresponde al cliente autenticado",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "404", description = "Cliente no encontrado para actualizar o eliminar",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "409", description = "CURP, RFC o correo ya registrados",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida (ej. menor de 18 años)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "201", description = "Bandera 1: cliente registrado y cuenta aperturada")
+    @ApiResponse(responseCode = "200", description = "Banderas 2 y 3: cliente actualizado o dado de baja")
+    @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "401", description = "Banderas 2 y 3: falta el token Bearer o es inválido/expirado",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "403", description = "Banderas 2 y 3: el clienteId no corresponde al cliente autenticado",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "404", description = "Cliente no encontrado para actualizar o eliminar",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "409", description = "CURP, RFC o correo ya registrados",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida (ej. menor de 18 años)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/cliente", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<ClienteResponse>> procesarCliente(@Valid @RequestBody LayawayClienteRequest request) {
         int bandera = request.getBandera();

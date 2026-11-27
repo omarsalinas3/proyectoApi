@@ -38,7 +38,8 @@ public interface BiometricService {
      * Descifra una cadena y recupera el vector original de embeddings de MediaPipe.
      *
      * @param encryptedData datos cifrados almacenados en la tabla login.
-     * @return lista de valores {@link BigDecimal} que representan el embedding facial.
+     * @return lista de valores {@link BigDecimal} que representan el embedding facial; vacía si no hay datos o no se
+     * pudieron descifrar.
      */
     List<BigDecimal> descifrarVectorEmbedding(String encryptedData);
 

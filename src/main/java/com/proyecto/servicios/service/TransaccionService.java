@@ -1,5 +1,8 @@
 package com.proyecto.servicios.service;
 
+import com.proyecto.servicios.model.common.PaginaResponse;
+import com.proyecto.servicios.model.transaccion.request.HistorialTransaccionesRequest;
+import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialResponse;
 import com.proyecto.servicios.model.transaccion.request.TransaccionRequest;
 import com.proyecto.servicios.model.transaccion.response.TransaccionResponse;
 import com.proyecto.servicios.security.UsuarioAutenticado;
@@ -21,4 +24,14 @@ public interface TransaccionService {
      * Consulta con confirmTx el resultado de una transacción que quedó pendiente por timeout.
      */
     TransaccionResponse confirmar(String upc, UsuarioAutenticado usuario);
+
+    /**
+     * Pagos del cliente autenticado, del más reciente al más antiguo.
+     */
+    PaginaResponse<TransaccionHistorialResponse> historial(HistorialTransaccionesRequest request, UsuarioAutenticado usuario);
+
+    /**
+     * Detalle de un pago del cliente autenticado.
+     */
+    TransaccionHistorialResponse detalle(String upc, UsuarioAutenticado usuario);
 }

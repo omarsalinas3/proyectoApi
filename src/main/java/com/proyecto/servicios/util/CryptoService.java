@@ -46,6 +46,8 @@ public class CryptoService {
 
     private static final String AES_ALGORITHM = "AES";
     private static final String AES_GCM = "AES/GCM/NoPadding";
+    /** Formato heredado; equivale a {@code Cipher.getInstance("AES")} en el proveedor de Java. */
+    private static final String AES_ECB_HEREDADO = "AES/ECB/PKCS5Padding";
     private static final String HMAC_SHA256 = "HmacSHA256";
     private static final String PREFIJO_V2 = "v2:";
     private static final int BYTES_LLAVE_V2 = 32;
@@ -146,7 +148,7 @@ public class CryptoService {
             return PREFIJO_V2 + Base64.getEncoder().encodeToString(ivMasCifrado);
         } catch (Exception e) {
             log.error("Error al cifrar información sensible: {}", e.getMessage());
-            throw new RuntimeException("Error en proceso de cifrado de datos", e);
+            throw new IllegalStateException("Error en proceso de cifrado de datos", e);
         }
     }
 
@@ -164,7 +166,7 @@ public class CryptoService {
             return cipherText.startsWith(PREFIJO_V2) ? descifrarV2(cipherText) : descifrarHeredado(cipherText);
         } catch (Exception e) {
             log.error("Error al descifrar información: {}", e.getMessage());
-            throw new RuntimeException("Error en proceso de descifrado de datos", e);
+            throw new IllegalStateException("Error en proceso de descifrado de datos", e);
         }
     }
 
@@ -176,9 +178,16 @@ public class CryptoService {
         return new String(claro, StandardCharsets.UTF_8);
     }
 
-    /** Lectura del formato anterior; se elimina cuando no queden datos ni clientes que lo usen. */
+    /**
+     * Lectura del formato anterior (AES/ECB/PKCS5Padding, el modo por defecto de "AES"); se elimina cuando no queden
+     * datos ni clientes que lo usen.
+     *
+     * <p>Solo descifra: nada nuevo se cifra en ECB ({@link #encrypt(String)} usa AES-256-GCM). Se conserva porque
+     * {@code MigracionCifradoLogin} lo necesita para convertir datos guardados y porque el endpoint Layaway todavía
+     * recibe valores cifrados así por sus clientes. Cambiar el modo aquí impediría leerlos.</p>
+     */
     private String descifrarHeredado(String cipherText) throws GeneralSecurityException {
-        Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
+        Cipher cipher = Cipher.getInstance(AES_ECB_HEREDADO); // NOSONAR java:S5542 - solo lectura de datos heredados, ver Javadoc
         cipher.init(Cipher.DECRYPT_MODE, secretKeySpec);
         return new String(cipher.doFinal(Base64.getDecoder().decode(cipherText)), StandardCharsets.UTF_8);
     }
@@ -240,7 +249,7 @@ public class CryptoService {
             return hexString.toString();
         } catch (NoSuchAlgorithmException e) {
             log.error("Error al generar hash de contraseña: {}", e.getMessage());
-            throw new RuntimeException("Error al procesar seguridad de contraseña", e);
+            throw new IllegalStateException("Error al procesar seguridad de contraseña", e);
         }
     }
 

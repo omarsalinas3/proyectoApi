@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -49,6 +50,7 @@ public class AuthServiceImpl implements AuthService {
     private final UsuarioRepository usuarioRepository;
     private final CryptoService cryptoService;
     private final JwtService jwtService;
+    private final Clock clock;
 
     @Value("${seguridad.sesion.default-timeout-seconds:300}")
     private Integer defaultTimeoutSeconds;
@@ -85,44 +87,16 @@ public class AuthServiceImpl implements AuthService {
                 });
 
         if (bandera == 1) {
-            // Bandera 1: Autenticación por contraseña
-            if (request.getPassword() == null || request.getPassword().isBlank()) {
-                throw new ValidacionNegocioException("La contraseña es obligatoria para la bandera 1 (Contraseña)");
-            }
-            if (!cryptoService.verifyPassword(request.getPassword(), loginEntity.getPasswordHash())) {
-                log.warn("Contraseña incorrecta para el usuario: {}", rawUsername);
-                throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
-            }
-            if (cryptoService.requiereMigracionHash(loginEntity.getPasswordHash())) {
-                // Contraseñas guardadas con el hash anterior (SHA-256 sin sal) se migran a BCrypt al iniciar sesión.
-                loginEntity.setPasswordHash(cryptoService.hashPassword(request.getPassword()));
-                log.info("Hash de contraseña migrado a BCrypt para el usuario: {}", rawUsername);
-            }
+            autenticarConContrasena(request, loginEntity, rawUsername);
         } else {
-            // Bandera 2: Autenticación por Face ID biométrico
-            if (request.getFaceIdBiometrico() == null) {
-                throw new ValidacionNegocioException("El identificador faceIdBiometrico es obligatorio para la bandera 2 (Biométrico Face ID)");
-            }
-            BigDecimal registeredPrecision = loginEntity.getDatosBiometricosPrecision();
-            if (registeredPrecision == null) {
-                log.warn("Intento de Face ID para usuario sin biometría registrada: {}", rawUsername);
-                throw new CredencialesInvalidasException("El usuario no tiene un Face ID registrado; inicie sesión con contraseña (bandera 1)");
-            }
-            if (registeredPrecision.compareTo(BigDecimal.valueOf(request.getFaceIdBiometrico())) != 0) {
-                log.warn("Fallo de coincidencia Face ID biométrico para el usuario: {}", rawUsername);
-                throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
-            }
-            log.info("Autenticación biométrica Face ID exitosa para usuario: {}", rawUsername);
+            autenticarConFaceId(request, loginEntity, rawUsername);
         }
 
         UsuarioEntity usuario = loginEntity.getUsuario();
-        if (usuario != null && Boolean.FALSE.equals(usuario.getActivo())) {
-            log.warn("Inicio de sesión rechazado: el cliente {} está dado de baja", usuario.getId());
-            throw new CredencialesInvalidasException("El cliente se encuentra dado de baja y no puede iniciar sesión");
-        }
+        validarClienteActivo(usuario);
 
-        OffsetDateTime ahora = OffsetDateTime.now();
-        int timeout = loginEntity.getTiempoInactividadSegundos() != null ? loginEntity.getTiempoInactividadSegundos() : defaultTimeout();
+        OffsetDateTime ahora = OffsetDateTime.now(clock);
+        int timeout = timeoutDe(loginEntity);
 
         loginEntity.setSesionActiva(true);
         loginEntity.setUltimaActividad(ahora);
@@ -200,8 +174,7 @@ public class AuthServiceImpl implements AuthService {
             throw new SesionExpiradaException("La sesión fue cerrada o expiró. Inicie sesión nuevamente en POST /api/v1/auth/login");
         }
 
-        int limiteSegundos = loginEntity.getTiempoInactividadSegundos() != null
-                ? loginEntity.getTiempoInactividadSegundos() : defaultTimeout();
+        int limiteSegundos = timeoutDe(loginEntity);
         long segundosInactivo = segundosInactivo(loginEntity);
         if (segundosInactivo > limiteSegundos) {
             loginEntity.setSesionActiva(false);
@@ -211,7 +184,7 @@ public class AuthServiceImpl implements AuthService {
                     segundosInactivo, limiteSegundos));
         }
 
-        loginEntity.setUltimaActividad(OffsetDateTime.now());
+        loginEntity.setUltimaActividad(OffsetDateTime.now(clock));
         loginRepository.save(loginEntity);
     }
 
@@ -240,7 +213,7 @@ public class AuthServiceImpl implements AuthService {
 
         int limiteSegundos = (tiempoInactividadSegundos != null && tiempoInactividadSegundos > 0)
                 ? tiempoInactividadSegundos
-                : (loginEntity.getTiempoInactividadSegundos() != null ? loginEntity.getTiempoInactividadSegundos() : defaultTimeout());
+                : timeoutDe(loginEntity);
 
         long segundosInactivo = segundosInactivo(loginEntity);
 
@@ -254,7 +227,7 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
-        OffsetDateTime ahora = OffsetDateTime.now();
+        OffsetDateTime ahora = OffsetDateTime.now(clock);
         loginEntity.setUltimaActividad(ahora);
         loginRepository.save(loginEntity);
 
@@ -290,7 +263,50 @@ public class AuthServiceImpl implements AuthService {
         OffsetDateTime ultimaActividad = loginEntity.getUltimaActividad() != null
                 ? loginEntity.getUltimaActividad()
                 : loginEntity.getFechaCreacion();
-        return ultimaActividad != null ? Duration.between(ultimaActividad, OffsetDateTime.now()).getSeconds() : 0L;
+        return ultimaActividad != null ? Duration.between(ultimaActividad, OffsetDateTime.now(clock)).getSeconds() : 0L;
+    }
+
+    /** Bandera 1: contraseña. Los hashes SHA-256 heredados se migran a BCrypt al iniciar sesión. */
+    private void autenticarConContrasena(LoginRequest request, LoginEntity loginEntity, String rawUsername) {
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new ValidacionNegocioException("La contraseña es obligatoria para la bandera 1 (Contraseña)");
+        }
+        if (!cryptoService.verifyPassword(request.getPassword(), loginEntity.getPasswordHash())) {
+            log.warn("Contraseña incorrecta para el usuario: {}", rawUsername);
+            throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
+        }
+        if (cryptoService.requiereMigracionHash(loginEntity.getPasswordHash())) {
+            loginEntity.setPasswordHash(cryptoService.hashPassword(request.getPassword()));
+            log.info("Hash de contraseña migrado a BCrypt para el usuario: {}", rawUsername);
+        }
+    }
+
+    /** Bandera 2: Face ID biométrico contra la precisión registrada. */
+    private void autenticarConFaceId(LoginRequest request, LoginEntity loginEntity, String rawUsername) {
+        if (request.getFaceIdBiometrico() == null) {
+            throw new ValidacionNegocioException("El identificador faceIdBiometrico es obligatorio para la bandera 2 (Biométrico Face ID)");
+        }
+        BigDecimal registeredPrecision = loginEntity.getDatosBiometricosPrecision();
+        if (registeredPrecision == null) {
+            log.warn("Intento de Face ID para usuario sin biometría registrada: {}", rawUsername);
+            throw new CredencialesInvalidasException("El usuario no tiene un Face ID registrado; inicie sesión con contraseña (bandera 1)");
+        }
+        if (registeredPrecision.compareTo(BigDecimal.valueOf(request.getFaceIdBiometrico())) != 0) {
+            log.warn("Fallo de coincidencia Face ID biométrico para el usuario: {}", rawUsername);
+            throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
+        }
+        log.info("Autenticación biométrica Face ID exitosa para usuario: {}", rawUsername);
+    }
+
+    private static void validarClienteActivo(UsuarioEntity usuario) {
+        if (usuario != null && Boolean.FALSE.equals(usuario.getActivo())) {
+            log.warn("Inicio de sesión rechazado: el cliente {} está dado de baja", usuario.getId());
+            throw new CredencialesInvalidasException("El cliente se encuentra dado de baja y no puede iniciar sesión");
+        }
+    }
+
+    private int timeoutDe(LoginEntity loginEntity) {
+        return loginEntity.getTiempoInactividadSegundos() != null ? loginEntity.getTiempoInactividadSegundos() : defaultTimeout();
     }
 
     private int defaultTimeout() {

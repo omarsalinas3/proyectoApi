@@ -8,6 +8,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -19,7 +20,7 @@ import java.util.List;
 @Mapper(
         componentModel = "spring",
         nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
-        imports = {LocalDateTime.class}
+        imports = {LocalDateTime.class, ZoneId.class}
 )
 public interface ProductoMapper {
 
@@ -45,7 +46,7 @@ public interface ProductoMapper {
      * @param dto DTO de producto.
      * @return entidad JPA lista para persistir.
      */
-    @Mapping(target = "fechaActualizacion", expression = "java(LocalDateTime.now())")
+    @Mapping(target = "fechaActualizacion", expression = "java(LocalDateTime.now(ZoneId.systemDefault()))")
     ProductoCatalogoEntity dtoToEntity(ProductoItemDTO dto);
 
     /**

@@ -81,8 +81,8 @@ class CuentaControllerTest {
     void testConsultarSaldoAjeno() {
         doThrow(new AccesoDenegadoException("sin permiso")).when(controlAcceso).validarRecursoPropio(any(), eq("la cuenta solicitada"));
 
-        assertThrows(AccesoDenegadoException.class, () ->
-                cuentaController.consultarSaldo(CuentaSaldoRequest.builder().numeroCuenta("9999999999999999").build()));
+        CuentaSaldoRequest cuentaAjena = CuentaSaldoRequest.builder().numeroCuenta("9999999999999999").build();
+        assertThrows(AccesoDenegadoException.class, () -> cuentaController.consultarSaldo(cuentaAjena));
         verifyNoInteractions(cuentaService);
     }
 }

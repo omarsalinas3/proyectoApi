@@ -109,4 +109,40 @@ public class ProductoItemDTO implements Serializable {
      */
     @JsonProperty("legend")
     private String legend;
+
+    /**
+     * Nombre de la categoría del servicio, según {@code idCatTipoServicio}.
+     */
+    @JsonProperty("categoria")
+    private String categoria;
+
+    /**
+     * RECARGA, PAGO_SERVICIO, CONSULTA_REFERENCIA o NO_DISPONIBLE, según {@code tipoFront}.
+     */
+    @JsonProperty("tipoOperacion")
+    private String tipoOperacion;
+
+    /**
+     * Logotipo del proveedor publicado por GestoPago.
+     */
+    @JsonProperty("logoUrl")
+    private String logoUrl;
+
+    /**
+     * Imagen que indica dónde aparece la referencia en el recibo (no todos los servicios la tienen).
+     */
+    @JsonProperty("imagenAyudaUrl")
+    private String imagenAyudaUrl;
+
+    /**
+     * Si la referencia de este servicio se puede verificar en línea con GestoPago.
+     */
+    @JsonProperty("verificacionEnLinea")
+    private Boolean verificacionEnLinea;
+
+    /**
+     * Producto de consulta (tipoFront 4) con el que GestoPago verifica la referencia de este servicio.
+     */
+    @JsonProperty("idProductoVerificacion")
+    private Long idProductoVerificacion;
 }

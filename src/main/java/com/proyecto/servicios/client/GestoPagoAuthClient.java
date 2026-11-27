@@ -5,7 +5,8 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-@FeignClient(name = "gestoPagoAuth", url = "${gestopago.auth.url}")
+// primary = false: en modo simulado (gestopago.modo=simulado) el simulador reemplaza este cliente
+@FeignClient(name = "gestoPagoAuth", url = "${gestopago.auth.url}", primary = false)
 public interface GestoPagoAuthClient {
 
     @PostMapping("/sistema/app/jwt-gp/authenticate/")

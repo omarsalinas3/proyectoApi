@@ -33,6 +33,7 @@ public class SendTxHandler {
     private final SaldoHandler saldoHandler;
     private final DosFactoresHandler dosFactoresHandler;
     private final ArmadoPayloadHandler armadoPayloadHandler;
+    private final ReferenciaVerificadaHandler referenciaVerificadaHandler;
     private final CifradoPeticionHandler cifradoPeticionHandler;
     private final TokenHandler tokenHandler;
     private final RegistroTransaccion registroTransaccion;
@@ -49,6 +50,7 @@ public class SendTxHandler {
 
         // 2-4. Preparación de la petición
         armadoPayloadHandler.manejar(contexto);
+        referenciaVerificadaHandler.manejar(contexto);
         cifradoPeticionHandler.manejar(contexto);
         tokenHandler.manejar(contexto);
 

@@ -15,16 +15,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +43,9 @@ class AuthServiceImplTest {
 
     @Mock
     private BiometricService biometricService;
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -175,10 +179,12 @@ class AuthServiceImplTest {
         when(loginRepository.findByUsernameHash("enc_carlos.h95")).thenReturn(Optional.of(loginEntity));
         when(cryptoService.verifyPassword("Mala123!", "hashed_password_123")).thenReturn(false);
 
+        LoginRequest usuarioInexistente = LoginRequest.builder().bandera(1).username("nadie").password("Mala123!").build();
+        LoginRequest claveIncorrecta = LoginRequest.builder().bandera(1).username("carlos.h95").password("Mala123!").build();
         CredencialesInvalidasException noExiste = assertThrows(CredencialesInvalidasException.class,
-                () -> authService.login(LoginRequest.builder().bandera(1).username("nadie").password("Mala123!").build()));
+                () -> authService.login(usuarioInexistente));
         CredencialesInvalidasException malaClave = assertThrows(CredencialesInvalidasException.class,
-                () -> authService.login(LoginRequest.builder().bandera(1).username("carlos.h95").password("Mala123!").build()));
+                () -> authService.login(claveIncorrecta));
         assertEquals(noExiste.getMessage(), malaClave.getMessage());
     }
 
@@ -241,8 +247,8 @@ class AuthServiceImplTest {
 
         assertEquals("EJECUTIVO", response.getRol());
         assertEquals("token.ejecutivo", response.getToken());
-        assertThrows(CredencialesInvalidasException.class, () -> authService.login(
-                LoginRequest.builder().bandera(1).username("ejecutivo").password("otra").build()));
+        LoginRequest claveEquivocada = LoginRequest.builder().bandera(1).username("ejecutivo").password("otra").build();
+        assertThrows(CredencialesInvalidasException.class, () -> authService.login(claveEquivocada));
         verifyNoInteractions(loginRepository);
     }
 

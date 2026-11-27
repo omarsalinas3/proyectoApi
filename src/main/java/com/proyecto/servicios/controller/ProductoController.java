@@ -10,9 +10,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -43,14 +43,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductoController {
 
     private final ProductoService productoService;
+    private final String modoProveedor;
 
     /**
      * Constructor para la inyección de dependencias.
      *
      * @param productoService servicio de negocio de productos.
+     * @param modo            modo del procesador de pagos (gestopago.modo): real o simulado.
      */
-    public ProductoController(ProductoService productoService) {
+    public ProductoController(ProductoService productoService, @Value("${gestopago.modo:real}") String modo) {
         this.productoService = productoService;
+        this.modoProveedor = "simulado".equalsIgnoreCase(modo) ? "SIMULADO" : "REAL";
+    }
+
+    /** Indica en la respuesta si el catálogo lo atiende GestoPago o el simulador. */
+    private ProductoListResponse conModo(ProductoListResponse response) {
+        if (response != null) {
+            response.setModoProveedor(modoProveedor);
+        }
+        return response;
     }
 
     /**
@@ -62,32 +73,30 @@ public class ProductoController {
             summary = "Consultar lista de productos",
             description = "Invoca el servicio externo configurado mediante Bearer Token para obtener el listado de productos disponibles."
     )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Lista de productos obtenida exitosamente",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ProductoListResponse.class))
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "No autorizado - Fallo de autenticación con el servicio externo",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
-            ),
-            @ApiResponse(
-                    responseCode = "502",
-                    description = "Bad Gateway - Error devuelto por el servicio externo",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
-            ),
-            @ApiResponse(
-                    responseCode = "504",
-                    description = "Gateway Timeout - Tiempo de espera agotado al comunicar con el servicio externo",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
-            )
-    })
+    @ApiResponse(
+            responseCode = "200",
+            description = "Lista de productos obtenida exitosamente",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ProductoListResponse.class))
+    )
+    @ApiResponse(
+            responseCode = "401",
+            description = "No autorizado - Fallo de autenticación con el servicio externo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
+    )
+    @ApiResponse(
+            responseCode = "502",
+            description = "Bad Gateway - Error devuelto por el servicio externo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
+    )
+    @ApiResponse(
+            responseCode = "504",
+            description = "Gateway Timeout - Tiempo de espera agotado al comunicar con el servicio externo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
+    )
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProductoListResponse> obtenerListaProductos() {
         log.info("Recibida petición HTTP GET /api/v1/productos");
-        ProductoListResponse response = productoService.consultarListaProductos();
+        ProductoListResponse response = conModo(productoService.consultarListaProductos());
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
@@ -100,23 +109,21 @@ public class ProductoController {
             summary = "Consultar productos agrupados por tipoFront",
             description = "Clasifica el catálogo de productos por tipo de presentación (tipoFront 1, 2, 3...) mediante evaluación funcional con Java Streams y Predicates."
     )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Catálogo agrupado por tipoFront obtenido exitosamente",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = com.proyecto.servicios.model.producto.response.ProductoAgrupadoResponse.class))
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "No autorizado - Fallo de autenticación",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
-            ),
-            @ApiResponse(
-                    responseCode = "502",
-                    description = "Bad Gateway - Fallo en integración",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
-            )
-    })
+    @ApiResponse(
+            responseCode = "200",
+            description = "Catálogo agrupado por tipoFront obtenido exitosamente",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = com.proyecto.servicios.model.producto.response.ProductoAgrupadoResponse.class))
+    )
+    @ApiResponse(
+            responseCode = "401",
+            description = "No autorizado - Fallo de autenticación",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
+    )
+    @ApiResponse(
+            responseCode = "502",
+            description = "Bad Gateway - Fallo en integración",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
+    )
     @GetMapping(value = "/agrupados-por-tipo-front", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProductoAgrupadoResponse> obtenerProductosAgrupadosPorTipoFront() {
         log.info("Recibida petición HTTP GET /api/v1/productos/agrupados-por-tipo-front");
@@ -143,27 +150,25 @@ public class ProductoController {
             description = "Consulta el catálogo almacenado. Primero revisa Redis; si no hay datos, consulta PostgreSQL. " +
                     "Nunca llama al servicio externo. Soporta filtros opcionales por tipoFront, servicio y producto."
     )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Catálogo recuperado exitosamente desde caché (Redis o PostgreSQL)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                            schema = @Schema(implementation = ProductoListResponse.class))
-            ),
-            @ApiResponse(
-                    responseCode = "204",
-                    description = "Sin datos en caché - Ejecutar primero GET /api/v1/productos para poblar el catálogo",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                            schema = @Schema(implementation = ProductoListResponse.class))
-            )
-    })
+    @ApiResponse(
+            responseCode = "200",
+            description = "Catálogo recuperado exitosamente desde caché (Redis o PostgreSQL)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProductoListResponse.class))
+    )
+    @ApiResponse(
+            responseCode = "204",
+            description = "Sin datos en caché - Ejecutar primero GET /api/v1/productos para poblar el catálogo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProductoListResponse.class))
+    )
     @PostMapping(value = "/consultar",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProductoListResponse> consultarDesdeCachePorFiltros(
             @RequestBody(required = false) ProductoConsultaRequest request) {
         log.info("Recibida petición HTTP POST /api/v1/productos/consultar");
-        ProductoListResponse response = productoService.consultarDesdeCacheOBaseDeDatos(request);
+        ProductoListResponse response = conModo(productoService.consultarDesdeCacheOBaseDeDatos(request));
         HttpStatus status = (response.getCodigoRespuesta() == CodigoRespuestaEnum.SIN_DATOS_EN_CACHE
                 || (response.getCodigo() != null && (response.getCodigo() == 204 || response.getCodigo() == 1)))
                 ? HttpStatus.NO_CONTENT
@@ -180,22 +185,20 @@ public class ProductoController {
             summary = "Consultar catálogo ordenado ascendentemente para Frontend",
             description = "Devuelve el listado completo de productos ordenados ascendentemente por nombre de producto para consumo directo de interfaz de usuario."
     )
-    @ApiResponses(value = {
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Productos ordenados obtenidos exitosamente",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ProductoListResponse.class))
-            ),
-            @ApiResponse(
-                    responseCode = "502",
-                    description = "Bad Gateway - Error de comunicación con el servicio externo",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
-            )
-    })
+    @ApiResponse(
+            responseCode = "200",
+            description = "Productos ordenados obtenidos exitosamente",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ProductoListResponse.class))
+    )
+    @ApiResponse(
+            responseCode = "502",
+            description = "Bad Gateway - Error de comunicación con el servicio externo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))
+    )
     @GetMapping(value = "/frontend", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProductoListResponse> obtenerProductosParaFrontend() {
         log.info("Recibida petición HTTP GET /api/v1/productos/frontend");
-        ProductoListResponse response = productoService.consultarProductosParaFrontend();
+        ProductoListResponse response = conModo(productoService.consultarProductosParaFrontend());
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 }

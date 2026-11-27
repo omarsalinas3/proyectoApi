@@ -1,0 +1,32 @@
+package com.proyecto.servicios.model.transaccion.request;
+
+import com.proyecto.servicios.model.common.RequestEstricto;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+
+/**
+ * Petición de detalle de una operación del historial.
+ *
+ * @author Equipo de Desarrollo
+ * @version 1.0
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = false)
+@Schema(description = "Operación a consultar")
+public class DetalleTransaccionRequest extends RequestEstricto {
+
+    @Schema(description = "UPC de la operación (lo devuelve el pago y el historial)", example = "TX4K9Z2M7Q",
+            requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "El UPC es obligatorio")
+    @Pattern(regexp = "^\\w{3,15}$", message = "El UPC debe tener entre 3 y 15 caracteres alfanuméricos")
+    private String upc;
+}

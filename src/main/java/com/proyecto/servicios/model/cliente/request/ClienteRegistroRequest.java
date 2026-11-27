@@ -35,6 +35,8 @@ public class ClienteRegistroRequest extends RequestEstricto implements Serializa
 
     private static final long serialVersionUID = 1L;
 
+    private static final String MENSAJE_CURP = "El formato de la CURP no es válido según el estándar oficial mexicano";
+
     // ─────────────────────────────
     // DATOS PERSONALES
     // ─────────────────────────────
@@ -71,9 +73,15 @@ public class ClienteRegistroRequest extends RequestEstricto implements Serializa
     @Schema(description = "Clave Única de Registro de Población (18 caracteres)", example = "HELC950815HDFRPR03")
     @NotBlank(message = "La CURP es obligatoria")
     @Size(min = 18, max = 18, message = "La CURP debe contener exactamente 18 caracteres")
+    // Dos patrones con el mismo mensaje: la estructura y la clave de entidad federativa (posiciones 12 y 13).
+    // Separarlos mantiene cada expresión legible; la CURP debe cumplir ambos.
     @Pattern(
-            regexp = "^[A-Z]{1}[AEIOU]{1}[A-Z]{2}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[HM]{1}(AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)[B-DF-HJ-NP-TV-Z]{3}[0-9A-Z]{1}[0-9]{1}$",
-            message = "El formato de la CURP no es válido según el estándar oficial mexicano"
+            regexp = "^[A-Z][AEIOU][A-Z]{2}\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])[HM][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[0-9A-Z]\\d$",
+            message = MENSAJE_CURP
+    )
+    @Pattern(
+            regexp = PatronesValidacion.CURP_ENTIDAD,
+            message = MENSAJE_CURP
     )
     private String curp;
 
@@ -81,7 +89,7 @@ public class ClienteRegistroRequest extends RequestEstricto implements Serializa
     @NotBlank(message = "El RFC es obligatorio")
     @Size(min = 12, max = 13, message = "El RFC debe contener 12 o 13 caracteres")
     @Pattern(
-            regexp = "^[A-Z&Ññ]{3,4}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[A-Z0-9]{3}$",
+            regexp = "^[A-Z&Ññ]{3,4}\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])[A-Z0-9]{3}$",
             message = "El formato del RFC no es válido según el estándar oficial del SAT"
     )
     private String rfc;

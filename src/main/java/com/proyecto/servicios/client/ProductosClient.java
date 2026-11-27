@@ -22,7 +22,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 @FeignClient(
         name = "productosClient",
         url = "${servicio.externo.productos.url}",
-        configuration = ProductosFeignConfig.class
+        configuration = ProductosFeignConfig.class,
+        primary = false // en modo simulado (gestopago.modo=simulado) el simulador reemplaza este cliente
 )
 public interface ProductosClient {
 

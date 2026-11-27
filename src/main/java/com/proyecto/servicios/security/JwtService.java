@@ -9,7 +9,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.proyecto.servicios.enums.RolEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -27,7 +27,7 @@ import java.util.UUID;
  * @version 1.0
  */
 @Slf4j
-@Component
+@Service
 public class JwtService {
 
     private static final String ISSUER = "proyecto-servicios";

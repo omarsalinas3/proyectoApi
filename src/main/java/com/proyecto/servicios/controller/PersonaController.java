@@ -6,7 +6,7 @@ import com.proyecto.servicios.model.PersonasRequest;
 import com.proyecto.servicios.service.PersonaService;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -21,10 +21,10 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Hidden
 @RestController
+@RequiredArgsConstructor
 public class PersonaController {
 
-    @Autowired
-    private PersonaService personaService;
+    private final PersonaService personaService;
 
     @PostMapping(value = "/personas", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<GenericResponse> crearPersona(@Valid @RequestBody PersonasRequest personasRequest) {
