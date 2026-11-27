@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import com.proyecto.servicios.util.OcultadorDatosSensibles;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 
 @Service
@@ -106,6 +107,6 @@ public class GestoPagoTokenServiceImpl implements GestoPagoTokenService {
     private boolean estaVigente(GestoPagoToken token) {
         LocalDateTime emitido = token.getFechaActualizacion() != null ? token.getFechaActualizacion() : token.getFechaCreacion();
         return token.getToken() != null && !token.getToken().isBlank() && Boolean.TRUE.equals(token.getActivo())
-                && emitido != null && emitido.isAfter(LocalDateTime.now().minusHours(vigenciaHoras));
+                && emitido != null && emitido.isAfter(LocalDateTime.now(ZoneId.systemDefault()).minusHours(vigenciaHoras));
     }
 }

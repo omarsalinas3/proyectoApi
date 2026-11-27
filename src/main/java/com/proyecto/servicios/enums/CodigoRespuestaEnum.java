@@ -129,6 +129,10 @@ public enum CodigoRespuestaEnum {
 
     ERROR_CANAL_SEGURO(60, "No fue posible establecer un canal seguro (TLS) con el procesador de pagos"),
 
+    ERROR_REFERENCIA_INVALIDA(61, "La referencia no es válida para el servicio seleccionado"),
+
+    ERROR_REFERENCIA_NO_VERIFICADA(62, "La referencia debe validarse antes de pagar"),
+
     /** Error interno del servidor (condición inesperada no controlada). */
     ERROR_INTERNO(99, "Error interno del servidor");
 

@@ -88,4 +88,18 @@ class GestoPagoXmlParserTest {
                 "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>"
                         + "<RESPONSE><MENSAJE><CODIGO>&x;</CODIGO></MENSAJE></RESPONSE>"));
     }
+
+    @Test
+    @DisplayName("verifyReference: lee código, texto y el saldo que viene dentro de MENSAJE")
+    void respuestaDeVerificacion() {
+        var valida = parser.parsearVerificacion("<?xml version='1.0' encoding='UTF-8'?><RESPONSE><MENSAJE><CODIGO>01</CODIGO>"
+                + "<TEXTO>Referencia Valida</TEXTO><SALDO>1034.5</SALDO></MENSAJE></RESPONSE>");
+        var invalida = parser.parsearVerificacion("<RESPONSE><MENSAJE><CODIGO>02</CODIGO><TEXTO>Invalid Reference</TEXTO></MENSAJE></RESPONSE>");
+
+        assertTrue(valida.esValida());
+        assertEquals(new java.math.BigDecimal("1034.5"), valida.saldo());
+        assertFalse(invalida.esValida());
+        assertEquals("Invalid Reference", invalida.texto());
+        assertNull(invalida.saldo());
+    }
 }

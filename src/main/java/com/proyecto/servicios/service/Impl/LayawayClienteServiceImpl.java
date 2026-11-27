@@ -5,15 +5,19 @@ import com.proyecto.servicios.entity.cliente.DomicilioEntity;
 import com.proyecto.servicios.entity.cliente.LoginEntity;
 import com.proyecto.servicios.entity.cliente.SaldoEntity;
 import com.proyecto.servicios.entity.cliente.UsuarioEntity;
+import com.proyecto.servicios.enums.EstadoCivilEnum;
+import com.proyecto.servicios.enums.SexoEnum;
 import com.proyecto.servicios.exception.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.CorreoDuplicadoException;
 import com.proyecto.servicios.exception.CurpDuplicadaException;
 import com.proyecto.servicios.exception.RfcDuplicadoException;
 import com.proyecto.servicios.exception.ValidacionNegocioException;
 import com.proyecto.servicios.mapper.ClienteMapper;
+import com.proyecto.servicios.model.cliente.dto.AutenticacionDTO;
 import com.proyecto.servicios.model.cliente.dto.DatosContactoDTO;
 import com.proyecto.servicios.model.cliente.dto.DatosPersonalesDTO;
 import com.proyecto.servicios.model.cliente.dto.DomicilioDTO;
+import com.proyecto.servicios.model.cliente.dto.InformacionFinancieraDTO;
 import com.proyecto.servicios.model.cliente.request.LayawayClienteRequest;
 import com.proyecto.servicios.model.cliente.response.ClienteResponse;
 import com.proyecto.servicios.repositorys.cliente.UsuarioRepository;
@@ -21,12 +25,19 @@ import com.proyecto.servicios.util.CryptoService;
 import com.proyecto.servicios.service.LayawayClienteService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.time.Period;
+import java.time.ZoneId;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Implementación del servicio unificado de clientes (Layaway).
@@ -39,10 +50,27 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class LayawayClienteServiceImpl implements LayawayClienteService {
 
+    private static final Pattern PATRON_SOLO_LETRAS = Pattern.compile("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$");
+    private static final Pattern PATRON_CORREO = Pattern.compile("^[\\w.%+-]+@[\\w.-]+\\.[a-zA-Z]{2,6}$");
+    private static final Pattern PATRON_TELEFONO = Pattern.compile("^\\d{10}$");
+    private static final Pattern PATRON_CODIGO_POSTAL = Pattern.compile("^\\d{5}$");
+    private static final String CODIGO_POSTAL_DEFECTO = "00000";
+    private static final LocalDate FECHA_NACIMIENTO_DEFECTO = LocalDate.of(1990, 1, 1);
+    private static final int EDAD_MINIMA = 18;
+
     private final UsuarioRepository usuarioRepository;
     private final CryptoService cryptoService;
     private final ClienteMapper clienteMapper;
     private final SecureRandom secureRandom = new SecureRandom();
+
+    /** Zona de las fechas de calendario (mayoría de edad), la misma que usa el alta de clientes. */
+    @Value("${app.zona-horaria:America/Mexico_City}")
+    private ZoneId zonaHoraria;
+
+    /** Datos del alta ya descifrados, normalizados y validados. */
+    private record DatosRegistro(String curp, String rfc, String correo, String nombre, String segundoNombre,
+                                 String apellidoPaterno, String apellidoMaterno, String telefonoMovil, String codigoPostal) {
+    }
 
     @Override
     @Transactional
@@ -63,45 +91,88 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         };
     }
 
+    // ─────────────────────────────
+    // BANDERA 1: ALTA
+    // ─────────────────────────────
+
     /**
      * Bandera 1: Registro completo y creación automática de cuenta bancaria.
      */
     private ClienteResponse registrarCliente(LayawayClienteRequest request) {
         DatosPersonalesDTO dp = request.getDatosPersonales();
-        DatosContactoDTO dc = request.getDatosContacto();
-        DomicilioDTO dom = request.getDomicilio();
-
         if (dp == null) {
             throw new ValidacionNegocioException("El objeto datosPersonales es obligatorio para la bandera 1 (Insertar)");
         }
+        DatosRegistro datos = leerYValidarDatos(dp, request.getDatosContacto(), request.getDomicilio());
 
-        String rawCurp = dp.getCurp() != null ? safeDecrypt(dp.getCurp()) : "";
-        String curp = rawCurp != null ? rawCurp.trim().toUpperCase() : "";
-        String rawRfc = dp.getRfc() != null ? safeDecrypt(dp.getRfc()) : "";
-        String rfc = rawRfc != null ? rawRfc.trim().toUpperCase() : "";
-        String rawCorreo = (dc != null && dc.getCorreo() != null) ? safeDecrypt(dc.getCorreo()) : "";
-        String correo = rawCorreo != null ? rawCorreo.trim().toLowerCase() : "";
+        UsuarioEntity usuario = construirUsuario(dp, request, datos);
+        asignarDomicilio(usuario, request.getDomicilio(), datos.codigoPostal());
+        String numeroCuenta = asignarCuenta(usuario);
+        usuario.setLogin(construirLogin(usuario, request.getAutenticacion(), dp, datos));
 
+        UsuarioEntity saved = usuarioRepository.save(usuario);
+        log.info("Cliente registrado con éxito ID: {}, Cuenta: {}", saved.getId(), numeroCuenta);
+
+        return clienteMapper.entityToResponse(saved);
+    }
+
+    /** Descifra (si viene cifrado), normaliza y valida los datos del alta en el mismo orden que se reportan los errores. */
+    private DatosRegistro leerYValidarDatos(DatosPersonalesDTO dp, DatosContactoDTO dc, DomicilioDTO dom) {
+        String curp = descifrar(dp.getCurp(), "").toUpperCase();
+        String rfc = descifrar(dp.getRfc(), "").toUpperCase();
+        String correo = dc != null ? descifrar(dc.getCorreo(), "").toLowerCase() : "";
+
+        validarIdentificadores(curp, rfc, correo);
+        validarFechaNacimiento(fechaNacimiento(dp));
+        validarDuplicados(curp, rfc, correo);
+
+        String nombre = descifrar(dp.getNombre(), "");
+        String segundoNombre = descifrar(dp.getSegundoNombre(), null);
+        String apellidoPaterno = descifrar(dp.getApellidoPaterno(), "");
+        String apellidoMaterno = descifrar(dp.getApellidoMaterno(), "");
+
+        validarSoloLetras(nombre, true, "El nombre es obligatorio y solo debe contener letras y espacios");
+        validarSoloLetras(segundoNombre, false, "El segundo nombre solo debe contener letras y espacios");
+        validarSoloLetras(apellidoPaterno, true, "El apellido paterno es obligatorio y solo debe contener letras y espacios");
+        validarSoloLetras(apellidoMaterno, true, "El apellido materno es obligatorio y solo debe contener letras y espacios");
+
+        String telMovil = dc != null ? descifrar(dc.getTelefonoMovil(), "") : "";
+        if (!telMovil.isBlank() && !PATRON_TELEFONO.matcher(telMovil).matches()) {
+            throw new ValidacionNegocioException("El teléfono móvil '" + telMovil + "' no es válido. Debe contener exactamente 10 dígitos numéricos");
+        }
+
+        String cp = dom != null ? descifrar(dom.getCodigoPostal(), CODIGO_POSTAL_DEFECTO) : CODIGO_POSTAL_DEFECTO;
+        if (!cp.isBlank() && !PATRON_CODIGO_POSTAL.matcher(cp).matches()) {
+            throw new ValidacionNegocioException("El código postal '" + cp + "' no es válido. Debe contener exactamente 5 dígitos numéricos");
+        }
+
+        return new DatosRegistro(curp, rfc, correo, nombre, segundoNombre, apellidoPaterno, apellidoMaterno, telMovil, cp);
+    }
+
+    private static void validarIdentificadores(String curp, String rfc, String correo) {
         if (curp.isBlank() || curp.length() != 18) {
             throw new ValidacionNegocioException("La CURP es obligatoria y debe contener exactamente 18 caracteres (ej. HELC950815HDFRPR03)");
         }
         if (rfc.isBlank() || (rfc.length() != 12 && rfc.length() != 13)) {
             throw new ValidacionNegocioException("El RFC es obligatorio y debe contener 12 o 13 caracteres (ej. HELC950815ABC)");
         }
-
-        if (!correo.isBlank() && !correo.matches("^[\\w._%+-]+@[\\w.-]+\\.[a-zA-Z]{2,6}$")) {
+        if (!correo.isBlank() && !PATRON_CORREO.matcher(correo).matches()) {
             throw new ValidacionNegocioException("El correo electrónico '" + correo + "' no tiene un formato válido (ej. usuario@dominio.com)");
         }
+    }
 
-        // Validación de fecha de nacimiento y mayoría de edad (18+ años)
-        LocalDate fechaNac = dp.getFechaNacimiento() != null ? dp.getFechaNacimiento() : LocalDate.of(1990, 1, 1);
-        if (fechaNac.isAfter(LocalDate.now())) {
+    /** Fecha de nacimiento no futura y mayoría de edad (18+ años). */
+    private void validarFechaNacimiento(LocalDate fechaNac) {
+        LocalDate hoy = LocalDate.now(zonaHoraria);
+        if (fechaNac.isAfter(hoy)) {
             throw new ValidacionNegocioException("La fecha de nacimiento no puede ser una fecha futura");
         }
-        if (java.time.Period.between(fechaNac, LocalDate.now()).getYears() < 18) {
+        if (Period.between(fechaNac, hoy).getYears() < EDAD_MINIMA) {
             throw new ValidacionNegocioException("El cliente debe ser mayor de edad (18 años o más). Fecha ingresada: " + fechaNac);
         }
+    }
 
+    private void validarDuplicados(String curp, String rfc, String correo) {
         if (usuarioRepository.existsByCurp(curp)) {
             throw new CurpDuplicadaException("Ya existe un cliente registrado con la CURP: " + curp);
         }
@@ -111,81 +182,66 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         if (!correo.isBlank() && usuarioRepository.existsByCorreo(correo)) {
             throw new CorreoDuplicadoException("Ya existe un cliente registrado con el correo: " + correo);
         }
+    }
 
-        String nombre = dp.getNombre() != null ? safeDecrypt(dp.getNombre()).trim() : "";
-        String segundoNombre = dp.getSegundoNombre() != null ? safeDecrypt(dp.getSegundoNombre()).trim() : null;
-        String apellidoPaterno = dp.getApellidoPaterno() != null ? safeDecrypt(dp.getApellidoPaterno()).trim() : "";
-        String apellidoMaterno = dp.getApellidoMaterno() != null ? safeDecrypt(dp.getApellidoMaterno()).trim() : "";
-
-        // Validación de solo texto en nombres y apellidos
-        if (nombre.isBlank() || !nombre.matches("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$")) {
-            throw new ValidacionNegocioException("El nombre es obligatorio y solo debe contener letras y espacios");
+    /** Nombres y apellidos: solo letras y espacios. Un valor opcional vacío no se valida. */
+    private static void validarSoloLetras(String valor, boolean obligatorio, String mensaje) {
+        boolean vacio = valor == null || valor.isBlank();
+        if (vacio ? obligatorio : !PATRON_SOLO_LETRAS.matcher(valor).matches()) {
+            throw new ValidacionNegocioException(mensaje);
         }
-        if (segundoNombre != null && !segundoNombre.isBlank() && !segundoNombre.matches("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$")) {
-            throw new ValidacionNegocioException("El segundo nombre solo debe contener letras y espacios");
-        }
-        if (apellidoPaterno.isBlank() || !apellidoPaterno.matches("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$")) {
-            throw new ValidacionNegocioException("El apellido paterno es obligatorio y solo debe contener letras y espacios");
-        }
-        if (apellidoMaterno.isBlank() || !apellidoMaterno.matches("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$")) {
-            throw new ValidacionNegocioException("El apellido materno es obligatorio y solo debe contener letras y espacios");
-        }
+    }
 
-        // Validación de teléfono (solo números, 10 dígitos)
-        String telMovil = (dc != null && dc.getTelefonoMovil() != null) ? safeDecrypt(dc.getTelefonoMovil()).trim() : "";
-        if (!telMovil.isBlank() && !telMovil.matches("^\\d{10}$")) {
-            throw new ValidacionNegocioException("El teléfono móvil '" + telMovil + "' no es válido. Debe contener exactamente 10 dígitos numéricos");
-        }
+    private UsuarioEntity construirUsuario(DatosPersonalesDTO dp, LayawayClienteRequest request, DatosRegistro datos) {
+        BigDecimal ceroDecimal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        InformacionFinancieraDTO info = request.getInformacionFinanciera();
+        String ocupacion = info != null && info.getOcupacion() != null ? info.getOcupacion().trim() : "Cliente General";
+        BigDecimal ingreso = info != null && info.getIngresoMensual() != null
+                ? info.getIngresoMensual().setScale(2, RoundingMode.HALF_UP) : ceroDecimal;
+        DatosContactoDTO dc = request.getDatosContacto();
 
-        // Validación de código postal (solo números, 5 dígitos)
-        String cp = (dom != null && dom.getCodigoPostal() != null) ? safeDecrypt(dom.getCodigoPostal()).trim() : "00000";
-        if (!cp.isBlank() && !cp.matches("^\\d{5}$")) {
-            throw new ValidacionNegocioException("El código postal '" + cp + "' no es válido. Debe contener exactamente 5 dígitos numéricos");
-        }
-
-        BigDecimal ceroDecimal = BigDecimal.ZERO.setScale(2, java.math.RoundingMode.HALF_UP);
-
-        String ocupacion = (request.getInformacionFinanciera() != null && request.getInformacionFinanciera().getOcupacion() != null)
-                ? request.getInformacionFinanciera().getOcupacion().trim() : "Cliente General";
-        BigDecimal ingreso = (request.getInformacionFinanciera() != null && request.getInformacionFinanciera().getIngresoMensual() != null)
-                ? request.getInformacionFinanciera().getIngresoMensual().setScale(2, java.math.RoundingMode.HALF_UP) : ceroDecimal;
-
-        UsuarioEntity usuario = UsuarioEntity.builder()
-                .nombre(nombre)
-                .segundoNombre(segundoNombre)
-                .apellidoPaterno(apellidoPaterno)
-                .apellidoMaterno(apellidoMaterno)
-                .fechaNacimiento(dp.getFechaNacimiento() != null ? dp.getFechaNacimiento() : LocalDate.of(1990, 1, 1))
-                .curp(curp)
-                .rfc(rfc)
-                .sexo(com.proyecto.servicios.enums.SexoEnum.normalizar(dp.getSexo() != null ? safeDecrypt(dp.getSexo()) : null))
-                .nacionalidad(dp.getNacionalidad() != null ? safeDecrypt(dp.getNacionalidad()).trim() : "Mexicana")
-                .estadoCivil(com.proyecto.servicios.enums.EstadoCivilEnum.normalizar(dp.getEstadoCivil() != null ? safeDecrypt(dp.getEstadoCivil()) : null))
-                .correo(!correo.isBlank() ? correo : (curp.toLowerCase() + "@layaway.com"))
-                .telefonoMovil(!telMovil.isBlank() ? telMovil : "0000000000")
-                .telefonoAlternativo(dc != null && dc.getTelefonoAlt() != null ? safeDecrypt(dc.getTelefonoAlt()).trim() : null)
+        return UsuarioEntity.builder()
+                .nombre(datos.nombre())
+                .segundoNombre(datos.segundoNombre())
+                .apellidoPaterno(datos.apellidoPaterno())
+                .apellidoMaterno(datos.apellidoMaterno())
+                .fechaNacimiento(fechaNacimiento(dp))
+                .curp(datos.curp())
+                .rfc(datos.rfc())
+                .sexo(SexoEnum.normalizar(safeDecrypt(dp.getSexo())))
+                .nacionalidad(descifrar(dp.getNacionalidad(), "Mexicana"))
+                .estadoCivil(EstadoCivilEnum.normalizar(safeDecrypt(dp.getEstadoCivil())))
+                .correo(datos.correo().isBlank() ? datos.curp().toLowerCase() + "@layaway.com" : datos.correo())
+                .telefonoMovil(datos.telefonoMovil().isBlank() ? "0000000000" : datos.telefonoMovil())
+                .telefonoAlternativo(dc != null ? descifrar(dc.getTelefonoAlt(), null) : null)
                 .ocupacion(ocupacion)
                 .empresa("Particular")
                 .ingresoMensual(ingreso)
                 .activo(true)
                 .build();
+    }
 
-        if (dom != null) {
-            DomicilioEntity domicilioEntity = DomicilioEntity.builder()
-                    .calle(dom.getCalle() != null ? dom.getCalle() : "No especificada")
-                    .numeroExterior(dom.getNumeroExterior() != null ? dom.getNumeroExterior() : "S/N")
-                    .numeroInterior(dom.getNumeroInterior())
-                    .colonia(dom.getColonia() != null ? dom.getColonia() : "Centro")
-                    .municipio(dom.getMunicipio() != null ? dom.getMunicipio() : "Principal")
-                    .estado(dom.getEstado() != null ? dom.getEstado() : "CDMX")
-                    .codigoPostal(!cp.isBlank() ? cp : "00000")
-                    .pais(dom.getPais() != null ? dom.getPais() : "México")
-                    .usuario(usuario)
-                    .build();
-            usuario.setDomicilio(domicilioEntity);
+    private static void asignarDomicilio(UsuarioEntity usuario, DomicilioDTO dom, String cp) {
+        if (dom == null) {
+            return;
         }
+        DomicilioEntity domicilioEntity = DomicilioEntity.builder()
+                .calle(Objects.requireNonNullElse(dom.getCalle(), "No especificada"))
+                .numeroExterior(Objects.requireNonNullElse(dom.getNumeroExterior(), "S/N"))
+                .numeroInterior(dom.getNumeroInterior())
+                .colonia(Objects.requireNonNullElse(dom.getColonia(), "Centro"))
+                .municipio(Objects.requireNonNullElse(dom.getMunicipio(), "Principal"))
+                .estado(Objects.requireNonNullElse(dom.getEstado(), "CDMX"))
+                .codigoPostal(cp.isBlank() ? CODIGO_POSTAL_DEFECTO : cp)
+                .pais(Objects.requireNonNullElse(dom.getPais(), "México"))
+                .usuario(usuario)
+                .build();
+        usuario.setDomicilio(domicilioEntity);
+    }
 
-        // Generar Cuenta Bancaria de 16 dígitos
+    /** Genera la cuenta bancaria de 16 dígitos con saldo en cero y devuelve su número. */
+    private String asignarCuenta(UsuarioEntity usuario) {
+        BigDecimal ceroDecimal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         String numeroCuenta = "4152" + String.format("%012d", Math.abs(secureRandom.nextLong() % 1_000_000_000_000L));
         CuentaEntity cuenta = CuentaEntity.builder()
                 .usuario(usuario)
@@ -206,28 +262,25 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
 
         cuenta.setSaldo(saldo);
         usuario.setCuenta(cuenta);
+        return numeroCuenta;
+    }
 
-        // Generar Credenciales y Biometría
-        String rawUsername = !correo.isBlank() ? correo : curp;
+    /** Credenciales y biometría: el usuario es el correo (o la CURP) y la contraseña por defecto es la CURP. */
+    private LoginEntity construirLogin(UsuarioEntity usuario, AutenticacionDTO auth, DatosPersonalesDTO dp, DatosRegistro datos) {
+        String rawUsername = datos.correo().isBlank() ? datos.curp() : datos.correo();
         String userCifrado = cryptoService.encrypt(rawUsername);
 
-        String plainPassword = curp;
-        if (request.getAutenticacion() != null && request.getAutenticacion().getPassword() != null && !request.getAutenticacion().getPassword().isBlank()) {
-            plainPassword = safeDecrypt(request.getAutenticacion().getPassword()).trim();
+        String plainPassword = datos.curp();
+        if (auth != null && auth.getPassword() != null && !auth.getPassword().isBlank()) {
+            plainPassword = safeDecrypt(auth.getPassword()).trim();
         }
         String passHash = cryptoService.hashPassword(plainPassword);
 
-        Long rawBio = null;
-        if (request.getAutenticacion() != null && request.getAutenticacion().getFaceId() != null) {
-            rawBio = request.getAutenticacion().getFaceId();
-        } else if (dp.getDatosBiometricos() != null) {
-            rawBio = dp.getDatosBiometricos();
-        }
-
+        Long rawBio = auth != null && auth.getFaceId() != null ? auth.getFaceId() : dp.getDatosBiometricos();
         BigDecimal bioPrecision = rawBio != null ? BigDecimal.valueOf(rawBio) : null;
         String bioCifrado = rawBio != null ? cryptoService.encrypt(String.valueOf(rawBio)) : null;
 
-        LoginEntity login = LoginEntity.builder()
+        return LoginEntity.builder()
                 .usuario(usuario)
                 .usernameCifrado(userCifrado)
                 .usernameHash(cryptoService.hashBusqueda(rawUsername))
@@ -237,75 +290,25 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
                 .sesionActiva(false)
                 .tiempoInactividadSegundos(300)
                 .build();
-
-        usuario.setLogin(login);
-
-        UsuarioEntity saved = usuarioRepository.save(usuario);
-        log.info("Cliente registrado con éxito ID: {}, Cuenta: {}", saved.getId(), numeroCuenta);
-
-        return clienteMapper.entityToResponse(saved);
     }
+
+    private static LocalDate fechaNacimiento(DatosPersonalesDTO dp) {
+        return Objects.requireNonNullElse(dp.getFechaNacimiento(), FECHA_NACIMIENTO_DEFECTO);
+    }
+
+    // ─────────────────────────────
+    // BANDERA 2: ACTUALIZACIÓN
+    // ─────────────────────────────
 
     /**
      * Bandera 2: Actualización de datos protegiendo CURP/RFC.
      */
     private ClienteResponse actualizarCliente(LayawayClienteRequest request) {
-        if (request.getClienteId() == null || request.getClienteId() <= 0) {
-            throw new ValidacionNegocioException("El clienteId es obligatorio para la bandera 2 (Actualizar)");
-        }
+        UsuarioEntity usuario = buscarUsuario(request, "El clienteId es obligatorio para la bandera 2 (Actualizar)");
 
-        UsuarioEntity usuario = usuarioRepository.findById(request.getClienteId())
-                .orElseThrow(() -> new ClienteNoEncontradoException("Cliente con ID " + request.getClienteId() + " no encontrado"));
-
-        DatosPersonalesDTO dp = request.getDatosPersonales();
-        if (dp != null) {
-            if (dp.getNombre() != null && !dp.getNombre().isBlank()) usuario.setNombre(dp.getNombre().trim());
-            if (dp.getSegundoNombre() != null) usuario.setSegundoNombre(dp.getSegundoNombre().trim());
-            if (dp.getApellidoPaterno() != null && !dp.getApellidoPaterno().isBlank()) usuario.setApellidoPaterno(dp.getApellidoPaterno().trim());
-            if (dp.getApellidoMaterno() != null && !dp.getApellidoMaterno().isBlank()) usuario.setApellidoMaterno(dp.getApellidoMaterno().trim());
-            if (dp.getFechaNacimiento() != null) usuario.setFechaNacimiento(dp.getFechaNacimiento());
-            if (dp.getSexo() != null) usuario.setSexo(com.proyecto.servicios.enums.SexoEnum.normalizar(safeDecrypt(dp.getSexo())));
-            if (dp.getNacionalidad() != null) usuario.setNacionalidad(safeDecrypt(dp.getNacionalidad()).trim());
-            if (dp.getEstadoCivil() != null) usuario.setEstadoCivil(com.proyecto.servicios.enums.EstadoCivilEnum.normalizar(safeDecrypt(dp.getEstadoCivil())));
-            if (dp.getDatosBiometricos() != null && usuario.getLogin() != null) {
-                usuario.getLogin().setDatosBiometricosPrecision(BigDecimal.valueOf(dp.getDatosBiometricos()));
-                usuario.getLogin().setDatosBiometricosCifrados(cryptoService.encrypt(String.valueOf(dp.getDatosBiometricos())));
-            }
-        }
-
-        DatosContactoDTO dc = request.getDatosContacto();
-        if (dc != null) {
-            if (dc.getCorreo() != null && !dc.getCorreo().isBlank()) {
-                String nuevoCorreo = dc.getCorreo().trim().toLowerCase();
-                if (!nuevoCorreo.equalsIgnoreCase(usuario.getCorreo()) && usuarioRepository.existsByCorreo(nuevoCorreo)) {
-                    throw new CorreoDuplicadoException("El correo " + nuevoCorreo + " ya pertenece a otro cliente");
-                }
-                usuario.setCorreo(nuevoCorreo);
-            }
-            if (dc.getTelefonoMovil() != null && !dc.getTelefonoMovil().isBlank()) {
-                usuario.setTelefonoMovil(dc.getTelefonoMovil().trim());
-            }
-            if (dc.getTelefonoAlt() != null) {
-                usuario.setTelefonoAlternativo(dc.getTelefonoAlt().trim());
-            }
-        }
-
-        DomicilioDTO dom = request.getDomicilio();
-        if (dom != null) {
-            DomicilioEntity domEntity = usuario.getDomicilio();
-            if (domEntity == null) {
-                domEntity = DomicilioEntity.builder().usuario(usuario).build();
-                usuario.setDomicilio(domEntity);
-            }
-            if (dom.getCalle() != null) domEntity.setCalle(dom.getCalle());
-            if (dom.getNumeroExterior() != null) domEntity.setNumeroExterior(dom.getNumeroExterior());
-            if (dom.getNumeroInterior() != null) domEntity.setNumeroInterior(dom.getNumeroInterior());
-            if (dom.getColonia() != null) domEntity.setColonia(dom.getColonia());
-            if (dom.getMunicipio() != null) domEntity.setMunicipio(dom.getMunicipio());
-            if (dom.getEstado() != null) domEntity.setEstado(dom.getEstado());
-            if (dom.getCodigoPostal() != null) domEntity.setCodigoPostal(dom.getCodigoPostal());
-            if (dom.getPais() != null) domEntity.setPais(dom.getPais());
-        }
+        actualizarDatosPersonales(usuario, request.getDatosPersonales());
+        actualizarContacto(usuario, request.getDatosContacto());
+        actualizarDomicilio(usuario, request.getDomicilio());
 
         UsuarioEntity updated = usuarioRepository.save(usuario);
         log.info("Cliente actualizado con éxito ID: {}", updated.getId());
@@ -313,16 +316,71 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         return clienteMapper.entityToResponse(updated);
     }
 
+    private void actualizarDatosPersonales(UsuarioEntity usuario, DatosPersonalesDTO dp) {
+        if (dp == null) {
+            return;
+        }
+        if (tieneTexto(dp.getNombre())) usuario.setNombre(dp.getNombre().trim());
+        if (dp.getSegundoNombre() != null) usuario.setSegundoNombre(dp.getSegundoNombre().trim());
+        if (tieneTexto(dp.getApellidoPaterno())) usuario.setApellidoPaterno(dp.getApellidoPaterno().trim());
+        if (tieneTexto(dp.getApellidoMaterno())) usuario.setApellidoMaterno(dp.getApellidoMaterno().trim());
+        asignarSiNoEsNulo(dp.getFechaNacimiento(), usuario::setFechaNacimiento);
+        if (dp.getSexo() != null) usuario.setSexo(SexoEnum.normalizar(safeDecrypt(dp.getSexo())));
+        if (dp.getNacionalidad() != null) usuario.setNacionalidad(safeDecrypt(dp.getNacionalidad()).trim());
+        if (dp.getEstadoCivil() != null) usuario.setEstadoCivil(EstadoCivilEnum.normalizar(safeDecrypt(dp.getEstadoCivil())));
+        if (dp.getDatosBiometricos() != null && usuario.getLogin() != null) {
+            usuario.getLogin().setDatosBiometricosPrecision(BigDecimal.valueOf(dp.getDatosBiometricos()));
+            usuario.getLogin().setDatosBiometricosCifrados(cryptoService.encrypt(String.valueOf(dp.getDatosBiometricos())));
+        }
+    }
+
+    private void actualizarContacto(UsuarioEntity usuario, DatosContactoDTO dc) {
+        if (dc == null) {
+            return;
+        }
+        if (tieneTexto(dc.getCorreo())) {
+            String nuevoCorreo = dc.getCorreo().trim().toLowerCase();
+            if (!nuevoCorreo.equalsIgnoreCase(usuario.getCorreo()) && usuarioRepository.existsByCorreo(nuevoCorreo)) {
+                throw new CorreoDuplicadoException("El correo " + nuevoCorreo + " ya pertenece a otro cliente");
+            }
+            usuario.setCorreo(nuevoCorreo);
+        }
+        if (tieneTexto(dc.getTelefonoMovil())) {
+            usuario.setTelefonoMovil(dc.getTelefonoMovil().trim());
+        }
+        if (dc.getTelefonoAlt() != null) {
+            usuario.setTelefonoAlternativo(dc.getTelefonoAlt().trim());
+        }
+    }
+
+    private static void actualizarDomicilio(UsuarioEntity usuario, DomicilioDTO dom) {
+        if (dom == null) {
+            return;
+        }
+        DomicilioEntity domEntity = usuario.getDomicilio();
+        if (domEntity == null) {
+            domEntity = DomicilioEntity.builder().usuario(usuario).build();
+            usuario.setDomicilio(domEntity);
+        }
+        asignarSiNoEsNulo(dom.getCalle(), domEntity::setCalle);
+        asignarSiNoEsNulo(dom.getNumeroExterior(), domEntity::setNumeroExterior);
+        asignarSiNoEsNulo(dom.getNumeroInterior(), domEntity::setNumeroInterior);
+        asignarSiNoEsNulo(dom.getColonia(), domEntity::setColonia);
+        asignarSiNoEsNulo(dom.getMunicipio(), domEntity::setMunicipio);
+        asignarSiNoEsNulo(dom.getEstado(), domEntity::setEstado);
+        asignarSiNoEsNulo(dom.getCodigoPostal(), domEntity::setCodigoPostal);
+        asignarSiNoEsNulo(dom.getPais(), domEntity::setPais);
+    }
+
+    // ─────────────────────────────
+    // BANDERA 3: BAJA LÓGICA
+    // ─────────────────────────────
+
     /**
      * Bandera 3: Baja lógica y cancelación de cuenta.
      */
     private ClienteResponse eliminarCliente(LayawayClienteRequest request) {
-        if (request.getClienteId() == null || request.getClienteId() <= 0) {
-            throw new ValidacionNegocioException("El clienteId es obligatorio para la bandera 3 (Eliminar/Baja Lógica)");
-        }
-
-        UsuarioEntity usuario = usuarioRepository.findById(request.getClienteId())
-                .orElseThrow(() -> new ClienteNoEncontradoException("Cliente con ID " + request.getClienteId() + " no encontrado"));
+        UsuarioEntity usuario = buscarUsuario(request, "El clienteId es obligatorio para la bandera 3 (Eliminar/Baja Lógica)");
 
         usuario.setActivo(false);
         if (usuario.getCuenta() != null) {
@@ -336,6 +394,34 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         log.info("Cliente dado de baja lógica ID: {}", deactivated.getId());
 
         return clienteMapper.entityToResponse(deactivated);
+    }
+
+    // ─────────────────────────────
+    // UTILERÍAS
+    // ─────────────────────────────
+
+    private UsuarioEntity buscarUsuario(LayawayClienteRequest request, String mensajeSinId) {
+        Long clienteId = request.getClienteId();
+        if (clienteId == null || clienteId <= 0) {
+            throw new ValidacionNegocioException(mensajeSinId);
+        }
+        return usuarioRepository.findById(clienteId)
+                .orElseThrow(() -> new ClienteNoEncontradoException("Cliente con ID " + clienteId + " no encontrado"));
+    }
+
+    private static boolean tieneTexto(String valor) {
+        return valor != null && !valor.isBlank();
+    }
+
+    private static <T> void asignarSiNoEsNulo(T valor, Consumer<T> setter) {
+        if (valor != null) {
+            setter.accept(valor);
+        }
+    }
+
+    /** Valor descifrado y sin espacios en los extremos, o el valor por defecto si no viene. */
+    private String descifrar(String valor, String porDefecto) {
+        return valor != null ? safeDecrypt(valor).trim() : porDefecto;
     }
 
     /**

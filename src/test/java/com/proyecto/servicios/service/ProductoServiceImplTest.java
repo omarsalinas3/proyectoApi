@@ -5,13 +5,13 @@ import com.proyecto.servicios.entity.producto.ProductoCatalogoEntity;
 import com.proyecto.servicios.enums.CodigoRespuestaEnum;
 import com.proyecto.servicios.exception.ExternalServiceAuthException;
 import com.proyecto.servicios.exception.ExternalServiceException;
-import com.proyecto.servicios.exception.ExternalServiceTimeoutException;
 import com.proyecto.servicios.mapper.ProductoMapper;
 import com.proyecto.servicios.model.producto.dto.ProductoItemDTO;
 import com.proyecto.servicios.model.producto.response.ProductoAgrupadoResponse;
 import com.proyecto.servicios.model.producto.response.ProductoListResponse;
 import com.proyecto.servicios.repositorys.producto.ProductoCatalogoRepository;
 import com.proyecto.servicios.service.Impl.ProductoServiceImpl;
+import com.proyecto.servicios.util.EnriquecedorCatalogo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -77,6 +77,7 @@ class ProductoServiceImplTest {
 
         productoService = new ProductoServiceImpl(
                 productosClient,
+                new EnriquecedorCatalogo("https://img.test/gestopago"),
                 productoMapper,
                 productoCatalogoRepository,
                 redisTemplate
@@ -313,14 +314,14 @@ class ProductoServiceImplTest {
         ProductoItemDTO p3 = ProductoItemDTO.builder().tipoFront(3).build();
         ProductoItemDTO pNulo = ProductoItemDTO.builder().tipoFront(null).build();
 
-        assertTrue(ProductoServiceImpl.esTipoFront1.test(p1));
-        assertFalse(ProductoServiceImpl.esTipoFront1.test(p2));
-        assertFalse(ProductoServiceImpl.esTipoFront1.test(p3));
-        assertFalse(ProductoServiceImpl.esTipoFront1.test(pNulo));
-        assertFalse(ProductoServiceImpl.esTipoFront1.test(null));
+        assertTrue(ProductoServiceImpl.ES_TIPO_FRONT_1.test(p1));
+        assertFalse(ProductoServiceImpl.ES_TIPO_FRONT_1.test(p2));
+        assertFalse(ProductoServiceImpl.ES_TIPO_FRONT_1.test(p3));
+        assertFalse(ProductoServiceImpl.ES_TIPO_FRONT_1.test(pNulo));
+        assertFalse(ProductoServiceImpl.ES_TIPO_FRONT_1.test(null));
 
-        assertTrue(ProductoServiceImpl.esTipoFront2.test(p2));
-        assertTrue(ProductoServiceImpl.esTipoFront3.test(p3));
+        assertTrue(ProductoServiceImpl.ES_TIPO_FRONT_2.test(p2));
+        assertTrue(ProductoServiceImpl.ES_TIPO_FRONT_3.test(p3));
     }
 
     // ===================================================================

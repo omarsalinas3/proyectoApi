@@ -7,7 +7,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -50,27 +49,21 @@ public class BiometricServiceImpl implements BiometricService {
     @Override
     public List<BigDecimal> descifrarVectorEmbedding(String encryptedData) {
         if (encryptedData == null || encryptedData.isBlank()) {
-            return null;
+            return List.of();
         }
         try {
             String decrypted = cryptoService.decrypt(encryptedData);
             if (decrypted == null || decrypted.isBlank()) {
-                return null;
+                return List.of();
             }
-            if (decrypted.contains(",")) {
-                return Arrays.stream(decrypted.split(","))
-                        .map(String::trim)
-                        .filter(s -> !s.isEmpty())
-                        .map(BigDecimal::new)
-                        .collect(Collectors.toList());
-            } else {
-                List<BigDecimal> single = new ArrayList<>();
-                single.add(new BigDecimal(decrypted.trim()));
-                return single;
-            }
-        } catch (Exception e) {
+            return Arrays.stream(decrypted.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(BigDecimal::new)
+                    .toList();
+        } catch (RuntimeException e) {
             log.error("Error al descifrar el vector de embedding facial MediaPipe: {}", e.getMessage());
-            return null;
+            return List.of();
         }
     }
 
@@ -110,7 +103,7 @@ public class BiometricServiceImpl implements BiometricService {
         // 1. Comparación por Vector de Embedding MediaPipe
         if (probeVector != null && !probeVector.isEmpty() && encryptedEnrollment != null) {
             List<BigDecimal> enrolledVector = descifrarVectorEmbedding(encryptedEnrollment);
-            if (enrolledVector != null && !enrolledVector.isEmpty() && enrolledVector.size() > 1) {
+            if (enrolledVector.size() > 1) {
                 double similitud = calcularSimilitudCoseno(probeVector, enrolledVector);
                 log.info("Comparación biométrica MediaPipe: Similitud calculada: {} (Umbral: {})", similitud, umbral);
                 return similitud >= umbral;

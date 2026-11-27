@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -47,15 +46,13 @@ public class AuthController {
             description = "Autentica con usuario/correo y contraseña, o con Face ID. Devuelve el token JWT que debe enviarse en "
                     + "'Authorization: Bearer <token>' (botón Authorize) en el resto de operaciones."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Sesión iniciada; el token viene en datos.token"),
-            @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "401", description = "Usuario o credenciales incorrectas, o cliente dado de baja",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "422", description = "Falta la contraseña (bandera 1) o el Face ID (bandera 2)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Sesión iniciada; el token viene en datos.token")
+    @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "401", description = "Usuario o credenciales incorrectas, o cliente dado de baja",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "422", description = "Falta la contraseña (bandera 1) o el Face ID (bandera 2)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         log.info("Petición POST /api/v1/auth/login para usuario: {}, bandera: {}", request.getUsername(), request.getBandera());
@@ -68,11 +65,9 @@ public class AuthController {
             description = "Verifica la sesión del dueño del token y renueva su actividad. El cuerpo es opcional: "
                     + "{\"timeoutDinamico\": 300} evalúa un límite de inactividad distinto en esta consulta."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Sesión activa"),
-            @ApiResponse(responseCode = "401", description = "Sin token, token inválido o sesión expirada",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Sesión activa")
+    @ApiResponse(responseCode = "401", description = "Sin token, token inválido o sesión expirada",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/sesion/verificar", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<LoginResponse>> verificarSesion(
             @Valid @RequestBody(required = false) VerificarSesionRequest request) {
@@ -85,11 +80,9 @@ public class AuthController {
             summary = "Cerrar la sesión del usuario autenticado",
             description = "Cierra la sesión del dueño del token; a partir de ese momento el token deja de ser aceptado."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Sesión cerrada"),
-            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Sesión cerrada")
+    @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/logout", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<LoginResponse>> logout() {
         LoginResponse sesion = authService.logout(controlAcceso.usuarioActual());
@@ -102,11 +95,9 @@ public class AuthController {
                     + "escaneando la URI como QR o capturando el secreto, y luego confirme con POST /api/v1/auth/2fa/confirmar. "
                     + "El código de 6 dígitos que muestre la app se envía en cada transacción."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Secreto generado; el 2FA queda inactivo hasta confirmarlo"),
-            @ApiResponse(responseCode = "422", description = "El 2FA ya está activo",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Secreto generado; el 2FA queda inactivo hasta confirmarlo")
+    @ApiResponse(responseCode = "422", description = "El 2FA ya está activo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/2fa/activar", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<DosFactoresResponse>> activarDosFactores() {
         DosFactoresResponse dosFactores = dosFactoresService.iniciarActivacion(controlAcceso.usuarioActual());
@@ -116,11 +107,9 @@ public class AuthController {
 
     @Operation(summary = "Confirmar la activación del segundo factor (2FA)",
             description = "Activa el 2FA tras validar un código vigente generado con el secreto recién entregado.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "2FA activado"),
-            @ApiResponse(responseCode = "403", description = "Código incorrecto o expirado",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "2FA activado")
+    @ApiResponse(responseCode = "403", description = "Código incorrecto o expirado",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(value = "/2fa/confirmar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<DosFactoresResponse>> confirmarDosFactores(@Valid @RequestBody DosFactoresCodigoRequest request) {
         DosFactoresResponse dosFactores = dosFactoresService.confirmarActivacion(controlAcceso.usuarioActual(), request.getCodigo());

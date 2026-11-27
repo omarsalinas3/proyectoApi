@@ -1,5 +1,23 @@
 package com.proyecto.servicios.service.Impl;
 
+import com.proyecto.servicios.entity.producto.ProductoCatalogoEntity;
+import com.proyecto.servicios.entity.transaccion.TransaccionEntity;
+import com.proyecto.servicios.enums.CategoriaServicioEnum;
+import com.proyecto.servicios.exception.AccesoDenegadoException;
+import com.proyecto.servicios.exception.TransaccionNoEncontradaException;
+import com.proyecto.servicios.model.common.PaginaResponse;
+import com.proyecto.servicios.model.transaccion.request.HistorialTransaccionesRequest;
+import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialResponse;
+import com.proyecto.servicios.repositorys.producto.ProductoCatalogoRepository;
+import com.proyecto.servicios.repositorys.transaccion.TransaccionRepository;
+import com.proyecto.servicios.util.EnriquecedorCatalogo;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import com.proyecto.servicios.handler.transaccion.ConfirmTxHandler;
 import com.proyecto.servicios.handler.transaccion.SendTxHandler;
 import com.proyecto.servicios.model.transaccion.request.TransaccionRequest;
@@ -24,6 +42,9 @@ public class TransaccionServiceImpl implements TransaccionService {
 
     private final SendTxHandler sendTxHandler;
     private final ConfirmTxHandler confirmTxHandler;
+    private final TransaccionRepository transaccionRepository;
+    private final ProductoCatalogoRepository productoRepository;
+    private final EnriquecedorCatalogo enriquecedor;
 
     @Override
     public TransaccionResponse enviar(TransaccionRequest request, UsuarioAutenticado usuario) {
@@ -33,5 +54,64 @@ public class TransaccionServiceImpl implements TransaccionService {
     @Override
     public TransaccionResponse confirmar(String upc, UsuarioAutenticado usuario) {
         return confirmTxHandler.ejecutar(upc, usuario);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaginaResponse<TransaccionHistorialResponse> historial(HistorialTransaccionesRequest request, UsuarioAutenticado usuario) {
+        Long clienteId = clienteDe(usuario);
+        Pageable pagina = PageRequest.of(request.getPagina() != null ? request.getPagina() : 0,
+                request.getTamanio() != null ? request.getTamanio() : 10);
+        Page<TransaccionEntity> transacciones = request.getEstatus() == null
+                ? transaccionRepository.findByUsuarioIdOrderByFechaCreacionDesc(clienteId, pagina)
+                : transaccionRepository.findByUsuarioIdAndEstatusOrderByFechaCreacionDesc(clienteId, request.getEstatus(), pagina);
+        Map<Long, ProductoCatalogoEntity> productos = productoRepository
+                .findAllById(transacciones.getContent().stream().map(TransaccionEntity::getIdProducto).distinct().toList())
+                .stream().collect(Collectors.toMap(ProductoCatalogoEntity::getIdProducto, Function.identity()));
+        return PaginaResponse.de(transacciones, tx -> resumen(tx, productos.get(tx.getIdProducto())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TransaccionHistorialResponse detalle(String upc, UsuarioAutenticado usuario) {
+        Long clienteId = clienteDe(usuario);
+        // Una operación de otro cliente responde igual que una inexistente, para no revelar que existe
+        TransaccionEntity tx = transaccionRepository.findByUpc(upc)
+                .filter(t -> clienteId.equals(t.getUsuario().getId()))
+                .orElseThrow(() -> new TransaccionNoEncontradaException("No existe una transacción con el UPC " + upc));
+        TransaccionHistorialResponse detalle = resumen(tx, productoRepository.findById(tx.getIdProducto()).orElse(null));
+        detalle.setCodigoProveedor(tx.getCodigoRespuesta());
+        detalle.setNumCuenta(tx.getCuenta().getNumeroCuenta());
+        detalle.setComision(tx.getComision());
+        detalle.setFechaActualizacion(tx.getFechaActualizacion());
+        return detalle;
+    }
+
+    private static Long clienteDe(UsuarioAutenticado usuario) {
+        if (usuario.esEjecutivo() || usuario.clienteId() == null) {
+            throw new AccesoDenegadoException("El historial de pagos es personal: solo lo consulta el cliente que pagó");
+        }
+        return usuario.clienteId();
+    }
+
+    private TransaccionHistorialResponse resumen(TransaccionEntity tx, ProductoCatalogoEntity producto) {
+        boolean pagoDeServicio = tx.getReferencia() != null;
+        return TransaccionHistorialResponse.builder()
+                .upc(tx.getUpc())
+                .fecha(tx.getFechaCreacion())
+                .estatus(tx.getEstatus())
+                .idServicio(tx.getIdServicio())
+                .idProducto(tx.getIdProducto())
+                .servicio(producto != null ? producto.getServicio() : null)
+                .producto(producto != null ? producto.getProducto() : null)
+                .categoria(producto != null ? CategoriaServicioEnum.desde(producto.getIdCatTipoServicio()).getNombre() : null)
+                .logoUrl(enriquecedor.logoUrl(tx.getIdServicio()))
+                .referencia(tx.getReferencia())
+                .telefono(pagoDeServicio ? null : tx.getTelefono())
+                .monto(tx.getMonto())
+                .folio(tx.getNumAutorizacion())
+                .idTransaccionProveedor(tx.getIdTxGestoPago())
+                .mensajeProveedor(tx.getMensajeRespuesta())
+                .build();
     }
 }

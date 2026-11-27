@@ -44,6 +44,7 @@ public class ClienteBusquedaRequest extends RequestEstricto {
 
     @Schema(description = "CURP exacta", example = "HELC950815HDFRPR03")
     @Pattern(regexp = PatronesValidacion.CURP, message = PatronesValidacion.MENSAJE_CURP)
+    @Pattern(regexp = PatronesValidacion.CURP_ENTIDAD, message = PatronesValidacion.MENSAJE_CURP)
     private String curp;
 
     @Schema(description = "RFC exacto", example = "HELC950815ABC")

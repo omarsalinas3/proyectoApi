@@ -17,7 +17,7 @@ public final class OcultadorDatosSensibles {
     private static final String OCULTO = "****";
     private static final Pattern PARAMETRO_SENSIBLE = Pattern.compile(
             "(?i)\\b(password|passwd|pwd|token|secret|secret_key|api[-_]?key|signed)=([^&\\s\"']+)");
-    private static final Pattern BEARER = Pattern.compile("(?i)\\bBearer\\s+[A-Za-z0-9\\-._~+/]+=*");
+    private static final Pattern BEARER = Pattern.compile("(?i)\\bBearer\\s+[A-Z0-9._~+/-]+=*");
 
     private OcultadorDatosSensibles() {
     }

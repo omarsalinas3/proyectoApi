@@ -139,12 +139,31 @@ sonarqube {
         property "sonar.exclusions", "**/App.java,**/model/**,**/entity/**,**/enums/**,**/config/**,**/controller/**,**/service/configuracion/**"
     }
 }
+// Cobertura: ./gradlew test genera build/reports/jacoco/test/html/index.html (y el XML que lee SonarQube).
+// Exclusiones (no hay lógica propia que probar con pruebas unitarias):
+//  - App: solo arranca Spring Boot.
+//  - *MapperImpl: código generado por MapStruct a partir de las interfaces de mapper/.
+//  - config/**: definición de beans de Spring (seguridad, Flyway, Redis, Feign/TLS, OpenAPI). Se prueban levantando
+//    la aplicación (scripts/pruebas-*-e2e.sh); un @SpringBootTest aquí arrancaría el token y el handshake con GestoPago.
+def exclusionesCobertura = ['**/App.class', '**/*MapperImpl.class', '**/config/**']
+
+jacoco {
+    toolVersion = '0.8.12'
+}
+
+test {
+    finalizedBy jacocoTestReport
+}
+
 jacocoTestReport {
+    dependsOn test
     reports {
-        reports {
-            xml.required=true
-        }
+        xml.required = true
+        html.required = true
     }
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, exclude: exclusionesCobertura)
+    }))
 }
 
 //ejecutar applicación dentro de contenedor

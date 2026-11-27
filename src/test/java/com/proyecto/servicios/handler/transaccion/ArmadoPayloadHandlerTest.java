@@ -108,13 +108,16 @@ class ArmadoPayloadHandlerTest {
         when(productos.findById(205L)).thenReturn(Optional.of(producto(205, 76, 2, null, "10.00")));
         when(productos.findById(582L)).thenReturn(Optional.of(producto(582, 133, 1, null, "10.00")));
 
-        ValidacionNegocioException servicio = assertThrows(ValidacionNegocioException.class, () -> handler.manejar(contexto(
+        ContextoTransaccion servicioSinReferencia = contexto(
                 TransaccionRequest.builder().numCuenta("4152000000000001").idServicio(76).idProducto(205L)
-                        .monto(BigDecimal.TEN).telefono("5555555551").codigo2fa("123456").build())));
+                        .monto(BigDecimal.TEN).telefono("5555555551").codigo2fa("123456").build());
+        ValidacionNegocioException servicio = assertThrows(ValidacionNegocioException.class,
+                () -> handler.manejar(servicioSinReferencia));
         assertTrue(servicio.getMessage().contains("referencia"));
 
+        ContextoTransaccion recargaSinTelefono = contexto(recarga().telefono(null).referencia("ABC").build());
         ValidacionNegocioException sinTelefono = assertThrows(ValidacionNegocioException.class,
-                () -> handler.manejar(contexto(recarga().telefono(null).referencia("ABC").build())));
+                () -> handler.manejar(recargaSinTelefono));
         assertTrue(sinTelefono.getMessage().contains("número telefónico"));
     }
 
@@ -124,17 +127,35 @@ class ArmadoPayloadHandlerTest {
         when(productos.findById(582L)).thenReturn(Optional.of(producto(582, 133, 1, null, "10.00")));
         when(productos.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(ProductoNoDisponibleException.class, () -> handler.manejar(contexto(recarga().idProducto(999L).build())));
-        assertThrows(ProductoNoDisponibleException.class, () -> handler.manejar(contexto(recarga().idServicio(1).build())));
+        ContextoTransaccion inexistente = contexto(recarga().idProducto(999L).build());
+        ContextoTransaccion otroServicio = contexto(recarga().idServicio(1).build());
+        ContextoTransaccion montoDistinto = contexto(recarga().monto(new BigDecimal("20")).build());
+
+        assertThrows(ProductoNoDisponibleException.class, () -> handler.manejar(inexistente));
+        assertThrows(ProductoNoDisponibleException.class, () -> handler.manejar(otroServicio));
         ProductoNoDisponibleException precio = assertThrows(ProductoNoDisponibleException.class,
-                () -> handler.manejar(contexto(recarga().monto(new BigDecimal("20")).build())));
+                () -> handler.manejar(montoDistinto));
         assertTrue(precio.getMessage().contains("$10.00"));
     }
 
     @Test
     @DisplayName("La unidad configurada debe tener entre 3 y 25 caracteres")
     void unidadInvalida() {
+        ObjectMapper mapper = new ObjectMapper();
         assertThrows(IllegalStateException.class,
-                () -> new ArmadoPayloadHandler(productos, transacciones, new ObjectMapper(), RELOJ, "08", "UTC"));
+                () -> new ArmadoPayloadHandler(productos, transacciones, mapper, RELOJ, "08", "UTC"));
+    }
+
+    @Test
+    @DisplayName("No se puede pagar con el producto de consulta (tipoFront 4) ni con tipos que no se ofrecen")
+    void tiposQueNoSePagan() {
+        when(productos.findById(272L)).thenReturn(Optional.of(producto(272, 108, 4, 5, null)));
+        when(productos.findById(900L)).thenReturn(Optional.of(producto(900, 108, 30, 5, null)));
+        ContextoTransaccion consulta = contexto(recarga().idServicio(108).idProducto(272L).referencia("5610440665").build());
+        ContextoTransaccion cashIn = contexto(recarga().idServicio(108).idProducto(900L).build());
+
+        var ex = assertThrows(com.proyecto.servicios.exception.ProductoNoDisponibleException.class, () -> handler.manejar(consulta));
+        assertTrue(ex.getMessage().contains("consulta"), ex.getMessage());
+        assertThrows(com.proyecto.servicios.exception.ProductoNoDisponibleException.class, () -> handler.manejar(cashIn));
     }
 }

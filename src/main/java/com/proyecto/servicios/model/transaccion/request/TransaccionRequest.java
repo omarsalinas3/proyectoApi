@@ -78,6 +78,11 @@ public class TransaccionRequest extends RequestEstricto {
     @Pattern(regexp = "^[A-Za-z0-9]{1,100}$", message = "La referencia debe tener entre 1 y 100 caracteres alfanuméricos (sin espacios)")
     private String referencia;
 
+    @Schema(description = "Pagos de servicio: folio que devuelve POST /api/v1/referencias/verificar. No aplica en recargas",
+            example = "0b9f6c1e-4a3d-4e2b-9a7c-5d1e2f3a4b5c")
+    @Pattern(regexp = "^[0-9a-fA-F-]{36}$", message = "El folio de verificación no tiene un formato válido")
+    private String folioVerificacion;
+
     @Schema(description = "Código de 6 dígitos de la app de autenticación (2FA). También se acepta como \"2fa\"",
             example = "123456", requiredMode = Schema.RequiredMode.REQUIRED)
     @JsonAlias("2fa")

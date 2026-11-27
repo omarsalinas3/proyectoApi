@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -43,14 +42,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/clientes")
 @RequiredArgsConstructor
 @Tag(name = "Clientes", description = "Alta, búsqueda, actualización y baja lógica de clientes personas físicas")
-@ApiResponses({
-        @ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
-                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-        @ApiResponse(responseCode = "401", description = "Falta el token Bearer o es inválido/expirado",
-                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-        @ApiResponse(responseCode = "403", description = "El cliente autenticado intenta operar sobre otro cliente",
-                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-})
+@ApiResponse(responseCode = "400", description = "Datos de entrada inválidos (detalle por campo en 'errores')",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+@ApiResponse(responseCode = "401", description = "Falta el token Bearer o es inválido/expirado",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+@ApiResponse(responseCode = "403", description = "El cliente autenticado intenta operar sobre otro cliente",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
 public class ClienteController {
 
     private final ClienteService clienteService;
@@ -62,13 +59,11 @@ public class ClienteController {
                     + "de 16 dígitos con saldo inicial 0.00 y estatus ACTIVA. Los campos controlados por el servidor (id, activo, "
                     + "cuenta, saldos, fechas) no se aceptan en la petición."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Cliente registrado y cuenta aperturada"),
-            @ApiResponse(responseCode = "409", description = "CURP, RFC, correo o usuario ya registrados",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida (ej. menor de 18 años)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "201", description = "Cliente registrado y cuenta aperturada")
+    @ApiResponse(responseCode = "409", description = "CURP, RFC, correo o usuario ya registrados",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida (ej. menor de 18 años)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<ClienteResponse>> registrarCliente(@Valid @RequestBody ClienteRegistroRequest request) {
         log.info("Petición POST /api/v1/clientes");
@@ -98,13 +93,11 @@ public class ClienteController {
             description = "Actualiza datos personales, de contacto, domicilio e información laboral del cliente indicado en 'id'. "
                     + "CURP, RFC, número de cuenta, saldos, estatus y fechas no se pueden modificar: si se envían se responde 400."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Cliente actualizado"),
-            @ApiResponse(responseCode = "404", description = "Cliente no encontrado (solo visible para el ejecutivo)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class))),
-            @ApiResponse(responseCode = "409", description = "El nuevo correo pertenece a otro cliente",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Cliente actualizado")
+    @ApiResponse(responseCode = "404", description = "Cliente no encontrado (solo visible para el ejecutivo)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @ApiResponse(responseCode = "409", description = "El nuevo correo pertenece a otro cliente",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<ClienteResponse>> actualizarCliente(@Valid @RequestBody ClienteUpdateRequest request) {
         log.info("Petición PUT /api/v1/clientes (id: {})", request.getId());
@@ -117,11 +110,9 @@ public class ClienteController {
             summary = "Baja lógica del cliente",
             description = "Marca al cliente como inactivo, cancela su cuenta y cierra su sesión. La información no se elimina físicamente."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Cliente dado de baja"),
-            @ApiResponse(responseCode = "404", description = "Cliente no encontrado (solo visible para el ejecutivo)",
-                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
-    })
+    @ApiResponse(responseCode = "200", description = "Cliente dado de baja")
+    @ApiResponse(responseCode = "404", description = "Cliente no encontrado (solo visible para el ejecutivo)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
     @DeleteMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RespuestaApi<ClienteResponse>> eliminarClienteLogico(@Valid @RequestBody ClienteIdRequest request) {
         log.info("Petición DELETE /api/v1/clientes (id: {})", request.getId());

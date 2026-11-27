@@ -11,6 +11,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 
 /**
@@ -68,7 +69,7 @@ public class RespuestaApi<T> {
                 .codigoRespuesta(CodigoRespuestaEnum.EXITO)
                 .mensaje(mensaje)
                 .datos(datos)
-                .timestamp(LocalDateTime.now())
+                .timestamp(LocalDateTime.now(ZoneId.systemDefault()))
                 .build();
     }
 
@@ -82,7 +83,7 @@ public class RespuestaApi<T> {
                 .mensaje(codigo.getDescripcion())
                 .detalle(detalle)
                 .errores(errores == null || errores.isEmpty() ? null : errores)
-                .timestamp(LocalDateTime.now())
+                .timestamp(LocalDateTime.now(ZoneId.systemDefault()))
                 .build();
     }
 

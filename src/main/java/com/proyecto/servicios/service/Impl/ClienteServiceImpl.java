@@ -61,6 +61,8 @@ import java.time.ZoneId;
 @RequiredArgsConstructor
 public class ClienteServiceImpl implements ClienteService {
 
+    private static final String CLIENTE_NO_ENCONTRADO = "No se encontró el cliente con ID: ";
+
     private final UsuarioRepository usuarioRepository;
     private final LoginRepository loginRepository;
     private final CuentaService cuentaService;
@@ -80,7 +82,7 @@ public class ClienteServiceImpl implements ClienteService {
         if (request.getFechaNacimiento() == null) {
             throw new ValidacionNegocioException("La fecha de nacimiento es obligatoria");
         }
-        int edad = Period.between(request.getFechaNacimiento(), LocalDate.now()).getYears();
+        int edad = Period.between(request.getFechaNacimiento(), LocalDate.now(zonaHoraria)).getYears();
         if (edad < 18) {
             log.warn("Rechazo de registro: Cliente menor de edad ({} años). CURP: {}", edad, request.getCurp());
             throw new ValidacionNegocioException(String.format("El cliente debe ser mayor de edad (>= 18 años). Edad actual: %d años", edad));
@@ -186,7 +188,7 @@ public class ClienteServiceImpl implements ClienteService {
         log.info("Actualizando información del cliente ID: {}", id);
 
         UsuarioEntity usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new ClienteNoEncontradoException("No se encontró el cliente con ID: " + id));
+                .orElseThrow(() -> new ClienteNoEncontradoException(CLIENTE_NO_ENCONTRADO + id));
 
         // 1. Validar que el nuevo correo no esté ocupado por otro cliente
         if (request.getCorreo() != null) {
@@ -220,7 +222,7 @@ public class ClienteServiceImpl implements ClienteService {
         log.info("Ejecutando baja lógica para el cliente ID: {}", id);
 
         UsuarioEntity usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new ClienteNoEncontradoException("No se encontró el cliente con ID: " + id));
+                .orElseThrow(() -> new ClienteNoEncontradoException(CLIENTE_NO_ENCONTRADO + id));
 
         // Baja lógica del cliente
         usuario.setActivo(false);
@@ -246,7 +248,7 @@ public class ClienteServiceImpl implements ClienteService {
     public ClienteResponse consultarPorId(Long id) {
         log.info("Consultando cliente por ID: {}", id);
         UsuarioEntity usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new ClienteNoEncontradoException("No se encontró el cliente con ID: " + id));
+                .orElseThrow(() -> new ClienteNoEncontradoException(CLIENTE_NO_ENCONTRADO + id));
 
         return clienteMapper.entityToResponse(usuario);
     }
