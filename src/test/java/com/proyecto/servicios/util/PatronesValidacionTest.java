@@ -48,13 +48,15 @@ class PatronesValidacionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ana@dominio.com", "ana.p+1@mi-dominio.com.mx", "a_b%c@x.io"})
+    @ValueSource(strings = {"ana@dominio.com", "ana.p+1@mi-dominio.com.mx", "a_b%c@x.io", "omar.s@gmail.com", "x@a-b.c-d.travel"})
     void correoValido(String texto) {
         assertTrue(coincide(PatronesValidacion.CORREO, texto));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ana@dominio", "ana@dominio.c", "ana@dominio.c0m", "@dominio.com", "ana@.com", "ana dominio.com"})
+    @ValueSource(strings = {"ana@dominio", "ana@dominio.c", "ana@dominio.c0m", "@dominio.com", "ana@.com", "ana dominio.com",
+            "ana@-dominio.com", "ana@dominio-.com", "ana@dominio..com", ".ana@dominio.com", "ana.@dominio.com", "an..a@dominio.com",
+            "ana@dominio.abcdefghijklmnopqrstuvwxyz"})
     void correoInvalido(String texto) {
         assertFalse(coincide(PatronesValidacion.CORREO, texto));
     }

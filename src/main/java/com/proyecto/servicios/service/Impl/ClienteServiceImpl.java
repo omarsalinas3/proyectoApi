@@ -1,5 +1,7 @@
 package com.proyecto.servicios.service.Impl;
 
+import com.proyecto.servicios.correo.ValidadorDominioCorreo;
+import com.proyecto.servicios.enums.RangoIngresoEnum;
 import com.proyecto.servicios.entity.cliente.CuentaEntity;
 import com.proyecto.servicios.entity.cliente.DomicilioEntity;
 import com.proyecto.servicios.entity.cliente.LoginEntity;
@@ -69,6 +71,7 @@ public class ClienteServiceImpl implements ClienteService {
     private final CryptoService cryptoService;
     private final BiometricService biometricService;
     private final ClienteMapper clienteMapper;
+    private final ValidadorDominioCorreo validadorDominioCorreo;
 
     @Value("${app.zona-horaria:America/Mexico_City}")
     private ZoneId zonaHoraria;
@@ -92,6 +95,7 @@ public class ClienteServiceImpl implements ClienteService {
         if (request.getIngresoMensual() == null || request.getIngresoMensual().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ValidacionNegocioException("El ingreso mensual debe ser un valor positivo mayor a 0.00");
         }
+        RangoIngresoEnum.validar(request.getRangoIngreso(), request.getIngresoMensual());
 
         // 3. Validar unicidad de CURP, RFC, Correo y Usuario de acceso
         String curp = request.getCurp().trim().toUpperCase();
@@ -113,6 +117,7 @@ public class ClienteServiceImpl implements ClienteService {
             log.warn("Conflicto: El correo electrónico {} ya está registrado", correo);
             throw new CorreoDuplicadoException("El correo electrónico ya se encuentra registrado: " + correo);
         }
+        validadorDominioCorreo.validar(correo);
 
         String usernameHash = cryptoService.hashBusqueda(username);
         if (loginRepository.existsByUsernameHash(usernameHash)) {
@@ -185,6 +190,7 @@ public class ClienteServiceImpl implements ClienteService {
     @Transactional
     public ClienteResponse actualizarCliente(ClienteUpdateRequest request) {
         Long id = request.getId();
+        RangoIngresoEnum.validar(request.getRangoIngreso(), request.getIngresoMensual());
         log.info("Actualizando información del cliente ID: {}", id);
 
         UsuarioEntity usuario = usuarioRepository.findById(id)
@@ -197,12 +203,21 @@ public class ClienteServiceImpl implements ClienteService {
                 log.warn("Conflicto: El correo {} ya está en uso por otro cliente", nuevoCorreo);
                 throw new CorreoDuplicadoException("El correo electrónico ya se encuentra registrado por otro cliente: " + nuevoCorreo);
             }
+            if (!nuevoCorreo.equalsIgnoreCase(usuario.getCorreo())) {
+                validadorDominioCorreo.validar(nuevoCorreo);
+            }
         }
 
         // 2. Actualizar campos permitidos de la entidad
+        String correoAnterior = usuario.getCorreo();
         clienteMapper.updateEntityFromRequest(request, usuario);
         if (request.getCorreo() != null) {
-            usuario.setCorreo(request.getCorreo().trim().toLowerCase());
+            String nuevoCorreo = request.getCorreo().trim().toLowerCase();
+            usuario.setCorreo(nuevoCorreo);
+            if (!nuevoCorreo.equalsIgnoreCase(correoAnterior)) {
+                // Un correo nuevo debe confirmarse otra vez antes de volver a entregar token
+                usuario.setCorreoVerificado(false);
+            }
         }
 
         // 3. Actualizar datos de domicilio si vienen en la petición

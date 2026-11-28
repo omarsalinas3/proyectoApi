@@ -207,7 +207,8 @@ class RamasRestantesTest {
             LoginRepository logins = mock(LoginRepository.class);
             CryptoService crypto = mock(CryptoService.class);
             AuthServiceImpl servicio = new AuthServiceImpl(logins, mock(com.proyecto.servicios.repositorys.cliente.UsuarioRepository.class),
-                    crypto, mock(com.proyecto.servicios.security.JwtService.class), Clock.systemUTC());
+                    crypto, mock(com.proyecto.servicios.security.JwtService.class), Clock.systemUTC(),
+                    mock(com.proyecto.servicios.service.CodigoVerificacionService.class));
             ReflectionTestUtils.setField(servicio, "defaultTimeoutSeconds", 300);
             ReflectionTestUtils.setField(servicio, "ejecutivoUsuario", "ejecutivo");
             ReflectionTestUtils.setField(servicio, "ejecutivoPassword", null);

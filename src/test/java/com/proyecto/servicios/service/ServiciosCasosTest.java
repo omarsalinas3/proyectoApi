@@ -205,7 +205,8 @@ class ServiciosCasosTest {
         private final ClienteMapper mapper = mock(ClienteMapper.class);
         private final CryptoService crypto = mock(CryptoService.class);
         private final ClienteServiceImpl servicio = new ClienteServiceImpl(usuarios, logins, mock(CuentaService.class),
-                crypto, mock(com.proyecto.servicios.service.BiometricService.class), mapper);
+                crypto, mock(com.proyecto.servicios.service.BiometricService.class), mapper,
+                mock(com.proyecto.servicios.correo.ValidadorDominioCorreo.class));
 
         @BeforeEach
         void setUp() {
@@ -318,7 +319,8 @@ class ServiciosCasosTest {
         private final ConfirmTxHandler confirmTx = mock(ConfirmTxHandler.class);
         private final TransaccionRepository repositorio = mock(TransaccionRepository.class);
         private final TransaccionServiceImpl servicio = new TransaccionServiceImpl(sendTx, confirmTx, repositorio,
-                mock(ProductoCatalogoRepository.class), new EnriquecedorCatalogo("https://img.test"));
+                mock(ProductoCatalogoRepository.class), new EnriquecedorCatalogo("https://img.test"),
+                mock(com.proyecto.servicios.service.CodigoVerificacionService.class));
         private final UsuarioAutenticado ana = new UsuarioAutenticado(5L, "ana", RolEnum.CLIENTE);
 
         @Test

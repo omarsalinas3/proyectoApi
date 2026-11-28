@@ -83,13 +83,20 @@ public class TransaccionRequest extends RequestEstricto {
     @Pattern(regexp = "^[0-9a-fA-F-]{36}$", message = "El folio de verificación no tiene un formato válido")
     private String folioVerificacion;
 
-    @Schema(description = "Código de 6 dígitos de la app de autenticación (2FA). También se acepta como \"2fa\"",
-            example = "123456", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Código de 6 dígitos que autoriza el pago: el que llegó al correo (con desafioCodigo) o el de la "
+            + "app de autenticación si el cliente la tiene activa. También se acepta como \"2fa\"", example = "123456",
+            requiredMode = Schema.RequiredMode.REQUIRED)
     @JsonAlias("2fa")
-    @NotBlank(message = "El código de verificación (2FA) es obligatorio")
-    @Pattern(regexp = "^\\d{6}$", message = "El código de verificación (2FA) debe contener exactamente 6 dígitos")
+    @NotBlank(message = "El código de verificación es obligatorio")
+    @Pattern(regexp = "^\\d{6}$", message = "El código de verificación debe contener exactamente 6 dígitos")
     @ToString.Exclude
     private String codigo2fa;
+
+    @Schema(description = "desafioId que devolvió POST /api/v1/transacciones/codigo cuando el código llegó al correo. "
+            + "Sin él, codigo2fa se valida como código de la app de autenticación",
+            example = "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f")
+    @Pattern(regexp = "^[0-9a-fA-F-]{36}$", message = "El desafioCodigo no tiene un formato válido")
+    private String desafioCodigo;
 
     /**
      * Se exige el dato que corresponde al producto (teléfono en recargas, referencia en pagos de servicios); cuál de

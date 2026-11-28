@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service.Impl;
 
+import com.proyecto.servicios.correo.ValidadorDominioCorreo;
 import com.proyecto.servicios.entity.cliente.CuentaEntity;
 import com.proyecto.servicios.entity.cliente.DomicilioEntity;
 import com.proyecto.servicios.entity.cliente.LoginEntity;
@@ -22,6 +23,7 @@ import com.proyecto.servicios.model.cliente.request.LayawayClienteRequest;
 import com.proyecto.servicios.model.cliente.response.ClienteResponse;
 import com.proyecto.servicios.repositorys.cliente.UsuarioRepository;
 import com.proyecto.servicios.util.CryptoService;
+import com.proyecto.servicios.util.PatronesValidacion;
 import com.proyecto.servicios.service.LayawayClienteService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +53,9 @@ import java.util.regex.Pattern;
 public class LayawayClienteServiceImpl implements LayawayClienteService {
 
     private static final Pattern PATRON_SOLO_LETRAS = Pattern.compile("^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$");
-    private static final Pattern PATRON_CORREO = Pattern.compile("^[\\w.%+-]+@[\\w.-]+\\.[a-zA-Z]{2,6}$");
+    private static final Pattern PATRON_CORREO = Pattern.compile(PatronesValidacion.CORREO);
+    private static final int MINIMO_NOMBRE = 2;
+    private static final int MINIMO_APELLIDO = 3;
     private static final Pattern PATRON_TELEFONO = Pattern.compile("^\\d{10}$");
     private static final Pattern PATRON_CODIGO_POSTAL = Pattern.compile("^\\d{5}$");
     private static final String CODIGO_POSTAL_DEFECTO = "00000";
@@ -61,6 +65,7 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
     private final UsuarioRepository usuarioRepository;
     private final CryptoService cryptoService;
     private final ClienteMapper clienteMapper;
+    private final ValidadorDominioCorreo validadorDominioCorreo;
     private final SecureRandom secureRandom = new SecureRandom();
 
     /** Zona de las fechas de calendario (mayoría de edad), la misma que usa el alta de clientes. */
@@ -125,6 +130,9 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         validarIdentificadores(curp, rfc, correo);
         validarFechaNacimiento(fechaNacimiento(dp));
         validarDuplicados(curp, rfc, correo);
+        if (!correo.isBlank()) {
+            validadorDominioCorreo.validar(correo);
+        }
 
         String nombre = descifrar(dp.getNombre(), "");
         String segundoNombre = descifrar(dp.getSegundoNombre(), null);
@@ -135,6 +143,9 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         validarSoloLetras(segundoNombre, false, "El segundo nombre solo debe contener letras y espacios");
         validarSoloLetras(apellidoPaterno, true, "El apellido paterno es obligatorio y solo debe contener letras y espacios");
         validarSoloLetras(apellidoMaterno, true, "El apellido materno es obligatorio y solo debe contener letras y espacios");
+        validarLongitudMinima(nombre, MINIMO_NOMBRE, "El nombre debe tener al menos 2 caracteres");
+        validarLongitudMinima(apellidoPaterno, MINIMO_APELLIDO, "El apellido paterno debe tener al menos 3 caracteres");
+        validarLongitudMinima(apellidoMaterno, MINIMO_APELLIDO, "El apellido materno debe tener al menos 3 caracteres");
 
         String telMovil = dc != null ? descifrar(dc.getTelefonoMovil(), "") : "";
         if (!telMovil.isBlank() && !PATRON_TELEFONO.matcher(telMovil).matches()) {
@@ -156,7 +167,13 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         if (rfc.isBlank() || (rfc.length() != 12 && rfc.length() != 13)) {
             throw new ValidacionNegocioException("El RFC es obligatorio y debe contener 12 o 13 caracteres (ej. HELC950815ABC)");
         }
-        if (!correo.isBlank() && !PATRON_CORREO.matcher(correo).matches()) {
+        if (!correo.isBlank()) {
+            validarIdentificadorCorreo(correo);
+        }
+    }
+
+    private static void validarIdentificadorCorreo(String correo) {
+        if (!PATRON_CORREO.matcher(correo).matches()) {
             throw new ValidacionNegocioException("El correo electrónico '" + correo + "' no tiene un formato válido (ej. usuario@dominio.com)");
         }
     }
@@ -181,6 +198,12 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         }
         if (!correo.isBlank() && usuarioRepository.existsByCorreo(correo)) {
             throw new CorreoDuplicadoException("Ya existe un cliente registrado con el correo: " + correo);
+        }
+    }
+
+    private static void validarLongitudMinima(String valor, int minimo, String mensaje) {
+        if (valor.trim().length() < minimo) {
+            throw new ValidacionNegocioException(mensaje);
         }
     }
 
@@ -322,8 +345,14 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         }
         if (tieneTexto(dp.getNombre())) usuario.setNombre(dp.getNombre().trim());
         if (dp.getSegundoNombre() != null) usuario.setSegundoNombre(dp.getSegundoNombre().trim());
-        if (tieneTexto(dp.getApellidoPaterno())) usuario.setApellidoPaterno(dp.getApellidoPaterno().trim());
-        if (tieneTexto(dp.getApellidoMaterno())) usuario.setApellidoMaterno(dp.getApellidoMaterno().trim());
+        if (tieneTexto(dp.getApellidoPaterno())) {
+            validarLongitudMinima(dp.getApellidoPaterno(), MINIMO_APELLIDO, "El apellido paterno debe tener al menos 3 caracteres");
+            usuario.setApellidoPaterno(dp.getApellidoPaterno().trim());
+        }
+        if (tieneTexto(dp.getApellidoMaterno())) {
+            validarLongitudMinima(dp.getApellidoMaterno(), MINIMO_APELLIDO, "El apellido materno debe tener al menos 3 caracteres");
+            usuario.setApellidoMaterno(dp.getApellidoMaterno().trim());
+        }
         asignarSiNoEsNulo(dp.getFechaNacimiento(), usuario::setFechaNacimiento);
         if (dp.getSexo() != null) usuario.setSexo(SexoEnum.normalizar(safeDecrypt(dp.getSexo())));
         if (dp.getNacionalidad() != null) usuario.setNacionalidad(safeDecrypt(dp.getNacionalidad()).trim());
@@ -340,8 +369,14 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         }
         if (tieneTexto(dc.getCorreo())) {
             String nuevoCorreo = dc.getCorreo().trim().toLowerCase();
-            if (!nuevoCorreo.equalsIgnoreCase(usuario.getCorreo()) && usuarioRepository.existsByCorreo(nuevoCorreo)) {
-                throw new CorreoDuplicadoException("El correo " + nuevoCorreo + " ya pertenece a otro cliente");
+            if (!nuevoCorreo.equalsIgnoreCase(usuario.getCorreo())) {
+                if (usuarioRepository.existsByCorreo(nuevoCorreo)) {
+                    throw new CorreoDuplicadoException("El correo " + nuevoCorreo + " ya pertenece a otro cliente");
+                }
+                validarIdentificadorCorreo(nuevoCorreo);
+                validadorDominioCorreo.validar(nuevoCorreo);
+                // Un correo nuevo debe confirmarse otra vez antes de volver a entregar token
+                usuario.setCorreoVerificado(false);
             }
             usuario.setCorreo(nuevoCorreo);
         }

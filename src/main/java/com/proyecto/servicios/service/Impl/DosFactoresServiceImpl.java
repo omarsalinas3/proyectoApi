@@ -85,17 +85,50 @@ public class DosFactoresServiceImpl implements DosFactoresService {
     public void validarCodigo(Long clienteId, String codigo) {
         LoginEntity login = loginRepository.findByUsuarioId(clienteId)
                 .orElseThrow(() -> new CredencialesInvalidasException("El cliente no tiene credenciales registradas"));
-        if (!Boolean.TRUE.equals(login.getTotpActivo()) || login.getTotpSecretoCifrado() == null) {
-            throw new DosFactoresNoConfiguradoException("Active el segundo factor antes de operar: POST /api/v1/auth/2fa/activar "
-                    + "y luego POST /api/v1/auth/2fa/confirmar");
+        if (!totpActivo(login)) {
+            throw new DosFactoresNoConfiguradoException("Autorice el pago con el código que le enviamos al correo: pídalo en "
+                    + "POST /api/v1/transacciones/codigo y envíelo en codigo2fa junto con desafioCodigo");
+        }
+        if (codigo == null || codigo.isBlank()) {
+            throw new DosFactoresInvalidoException(MENSAJE_CODIGO_INVALIDO);
         }
         verificarYConsumir(login, codigo);
         loginRepository.save(login);
     }
 
-    private void verificarYConsumir(LoginEntity login, String codigo) {
+    @Override
+    @Transactional
+    public boolean verificarCodigoTotp(Long clienteId, String codigo) {
+        LoginEntity login = loginRepository.findByUsuarioId(clienteId).orElse(null);
+        if (login == null || !totpActivo(login)) {
+            return false;
+        }
+        OptionalLong paso = pasoValido(login, codigo);
+        if (paso.isEmpty()) {
+            return false;
+        }
+        login.setTotpUltimoPaso(paso.getAsLong());
+        loginRepository.save(login);
+        return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean estaActivo(Long clienteId) {
+        return clienteId != null && loginRepository.findByUsuarioId(clienteId).map(DosFactoresServiceImpl::totpActivo).orElse(false);
+    }
+
+    private static boolean totpActivo(LoginEntity login) {
+        return Boolean.TRUE.equals(login.getTotpActivo()) && login.getTotpSecretoCifrado() != null;
+    }
+
+    private OptionalLong pasoValido(LoginEntity login, String codigo) {
         String secreto = cryptoService.decrypt(login.getTotpSecretoCifrado());
-        OptionalLong paso = totpGenerador.verificar(secreto, codigo, login.getTotpUltimoPaso(), clock.instant());
+        return totpGenerador.verificar(secreto, codigo, login.getTotpUltimoPaso(), clock.instant());
+    }
+
+    private void verificarYConsumir(LoginEntity login, String codigo) {
+        OptionalLong paso = pasoValido(login, codigo);
         if (paso.isEmpty()) {
             log.warn("Código 2FA rechazado para el cliente {}", login.getUsuario() != null ? login.getUsuario().getId() : null);
             throw new DosFactoresInvalidoException(MENSAJE_CODIGO_INVALIDO);

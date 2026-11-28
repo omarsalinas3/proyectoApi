@@ -2,6 +2,8 @@ package com.proyecto.servicios.controller;
 
 import com.proyecto.servicios.model.cliente.request.DosFactoresCodigoRequest;
 import com.proyecto.servicios.model.cliente.request.LoginRequest;
+import com.proyecto.servicios.model.cliente.request.ReenviarCodigoRequest;
+import com.proyecto.servicios.model.cliente.request.VerificarCodigoCorreoRequest;
 import com.proyecto.servicios.model.cliente.request.VerificarSesionRequest;
 import com.proyecto.servicios.model.cliente.response.DosFactoresResponse;
 import com.proyecto.servicios.model.cliente.response.LoginResponse;
@@ -57,7 +59,38 @@ public class AuthController {
     public ResponseEntity<RespuestaApi<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         log.info("Petición POST /api/v1/auth/login para usuario: {}, bandera: {}", request.getUsername(), request.getBandera());
         LoginResponse sesion = authService.login(request);
-        return ResponseEntity.ok(RespuestaApi.exito("Inicio de sesión exitoso", sesion));
+        String mensaje = Boolean.TRUE.equals(sesion.getRequiereCodigo())
+                ? "Credenciales correctas; confirme su correo con el código que le enviamos para terminar de iniciar sesión"
+                : "Inicio de sesión exitoso";
+        return ResponseEntity.ok(RespuestaApi.exito(mensaje, sesion));
+    }
+
+    @Operation(
+            summary = "Confirmar el correo con el código recibido",
+            description = "Cuando el registro (POST /api/v1/clientes) o POST /login responden requiereCodigo=true, envíe "
+                    + "aquí el desafioId y el código de 6 dígitos que llegó al correo. El correo queda confirmado y se "
+                    + "devuelve el token JWT (la sesión queda iniciada)."
+    )
+    @ApiResponse(responseCode = "200", description = "Correo confirmado y sesión iniciada; el token viene en datos.token")
+    @ApiResponse(responseCode = "401", description = "Código incorrecto, vencido, ya usado o sin intentos",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @PostMapping(value = "/correo/verificar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespuestaApi<LoginResponse>> verificarCorreo(@Valid @RequestBody VerificarCodigoCorreoRequest request) {
+        LoginResponse sesion = authService.verificarCorreo(request.getDesafioId(), request.getCodigo());
+        return ResponseEntity.ok(RespuestaApi.exito("Correo confirmado; sesión iniciada", sesion));
+    }
+
+    @Operation(
+            summary = "Reenviar el código de confirmación del correo",
+            description = "Envía un código nuevo al correo (invalida el anterior). Hay que esperar 60 s entre envíos."
+    )
+    @ApiResponse(responseCode = "200", description = "Código reenviado")
+    @ApiResponse(responseCode = "422", description = "Aún no pasa la espera o se alcanzó el máximo de envíos",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @PostMapping(value = "/correo/reenviar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespuestaApi<LoginResponse>> reenviarCodigoCorreo(@Valid @RequestBody ReenviarCodigoRequest request) {
+        LoginResponse desafio = authService.reenviarCodigoCorreo(request.getDesafioId());
+        return ResponseEntity.ok(RespuestaApi.exito("Le enviamos un código nuevo a su correo", desafio));
     }
 
     @Operation(

@@ -4,6 +4,10 @@ import com.proyecto.servicios.entity.producto.ProductoCatalogoEntity;
 import com.proyecto.servicios.entity.transaccion.TransaccionEntity;
 import com.proyecto.servicios.enums.CategoriaServicioEnum;
 import com.proyecto.servicios.exception.AccesoDenegadoException;
+import com.proyecto.servicios.exception.ProductoNoDisponibleException;
+import com.proyecto.servicios.model.transaccion.response.CodigoPagoResponse;
+import com.proyecto.servicios.service.CodigoVerificacionService;
+import java.math.BigDecimal;
 import com.proyecto.servicios.exception.TransaccionNoEncontradaException;
 import com.proyecto.servicios.model.common.PaginaResponse;
 import com.proyecto.servicios.model.transaccion.request.HistorialTransaccionesRequest;
@@ -45,6 +49,7 @@ public class TransaccionServiceImpl implements TransaccionService {
     private final TransaccionRepository transaccionRepository;
     private final ProductoCatalogoRepository productoRepository;
     private final EnriquecedorCatalogo enriquecedor;
+    private final CodigoVerificacionService codigoVerificacion;
 
     @Override
     public TransaccionResponse enviar(TransaccionRequest request, UsuarioAutenticado usuario) {
@@ -85,6 +90,43 @@ public class TransaccionServiceImpl implements TransaccionService {
         detalle.setComision(tx.getComision());
         detalle.setFechaActualizacion(tx.getFechaActualizacion());
         return detalle;
+    }
+
+    @Override
+    public CodigoPagoResponse solicitarCodigo(Long idProducto, BigDecimal monto, UsuarioAutenticado usuario) {
+        Long clienteId = pagadorDe(usuario);
+        ProductoCatalogoEntity producto = productoRepository.findById(idProducto)
+                .orElseThrow(() -> new ProductoNoDisponibleException(String.format(
+                        "El producto %d no existe en el catálogo; consulte GET /api/v1/productos", idProducto)));
+        return respuesta(codigoVerificacion.iniciarPago(clienteId, idProducto, monto, concepto(producto)));
+    }
+
+    @Override
+    public CodigoPagoResponse reenviarCodigo(String desafioId, UsuarioAutenticado usuario) {
+        return respuesta(codigoVerificacion.reenviarPago(pagadorDe(usuario), desafioId));
+    }
+
+    private static String concepto(ProductoCatalogoEntity producto) {
+        String nombre = producto.getProducto() != null ? producto.getProducto() : "Producto " + producto.getIdProducto();
+        return producto.getServicio() != null && !nombre.toLowerCase().contains(producto.getServicio().toLowerCase())
+                ? producto.getServicio() + " - " + nombre
+                : nombre;
+    }
+
+    private static CodigoPagoResponse respuesta(CodigoVerificacionService.Desafio desafio) {
+        return CodigoPagoResponse.builder()
+                .desafioId(desafio.id())
+                .destino(desafio.destino())
+                .expiraEnSegundos(desafio.expiraEnSegundos())
+                .reenvioDisponibleEnSegundos(desafio.reenvioEnSegundos())
+                .build();
+    }
+
+    private static Long pagadorDe(UsuarioAutenticado usuario) {
+        if (usuario.esEjecutivo() || usuario.clienteId() == null) {
+            throw new AccesoDenegadoException("Solo el cliente que paga puede pedir el código de autorización");
+        }
+        return usuario.clienteId();
     }
 
     private static Long clienteDe(UsuarioAutenticado usuario) {

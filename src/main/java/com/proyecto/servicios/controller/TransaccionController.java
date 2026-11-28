@@ -5,10 +5,14 @@ import com.proyecto.servicios.model.common.RespuestaApi;
 import com.proyecto.servicios.model.transaccion.request.DetalleTransaccionRequest;
 import com.proyecto.servicios.model.transaccion.request.HistorialTransaccionesRequest;
 import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialResponse;
+import com.proyecto.servicios.model.cliente.request.ReenviarCodigoRequest;
+import com.proyecto.servicios.model.transaccion.request.CodigoPagoRequest;
 import com.proyecto.servicios.model.transaccion.request.ConfirmarTransaccionRequest;
+import com.proyecto.servicios.model.transaccion.response.CodigoPagoResponse;
 import com.proyecto.servicios.model.transaccion.request.TransaccionRequest;
 import com.proyecto.servicios.model.transaccion.response.TransaccionResponse;
 import com.proyecto.servicios.security.ControlAcceso;
+import com.proyecto.servicios.service.TicketService;
 import com.proyecto.servicios.service.TransaccionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -18,6 +22,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -54,12 +60,14 @@ public class TransaccionController {
 
     private final TransaccionService transaccionService;
     private final ControlAcceso controlAcceso;
+    private final TicketService ticketService;
 
     @Operation(
             summary = "Enviar transacción (sendTx)",
             description = "Valida cliente activo, saldo y código 2FA; arma el payload de GestoPago, lo cifra con AES-256, "
                     + "obtiene el token vigente, envía la transacción y, si es exitosa, carga el monto a la cuenta. "
-                    + "Requiere tener activado el 2FA (POST /api/v1/auth/2fa/activar y /confirmar)."
+                    + "El pago se autoriza con el código que llegó al correo (codigo2fa + desafioCodigo, ver POST "
+                    + "/codigo) o, si el cliente la tiene activa, con el código de su app autenticadora (solo codigo2fa)."
     )
     @ApiResponse(responseCode = "201", description = "Pago exitoso: transacción aplicada y monto cargado")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -68,6 +76,34 @@ public class TransaccionController {
         TransaccionResponse transaccion = transaccionService.enviar(request, controlAcceso.usuarioActual());
         return new ResponseEntity<>(RespuestaApi.exito("¡Pago exitoso! " + transaccion.getMensajeProveedor(), transaccion),
                 HttpStatus.CREATED);
+    }
+
+    @Operation(
+            summary = "Pedir el código que autoriza un pago",
+            description = "Envía al correo del cliente un código de 6 dígitos que solo sirve para el producto y monto "
+                    + "indicados (vigencia de 5 minutos). Si ya hay uno vigente para el mismo pago, no envía otro."
+    )
+    @ApiResponse(responseCode = "200", description = "Código enviado; datos.desafioId va en desafioCodigo al pagar")
+    @ApiResponse(responseCode = "503", description = "No se pudo enviar el correo",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @PostMapping(value = "/codigo", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespuestaApi<CodigoPagoResponse>> solicitarCodigo(@Valid @RequestBody CodigoPagoRequest request) {
+        CodigoPagoResponse codigo = transaccionService.solicitarCodigo(request.getIdProducto(), request.getMonto(),
+                controlAcceso.usuarioActual());
+        return ResponseEntity.ok(RespuestaApi.exito("Le enviamos a su correo el código para autorizar el pago", codigo));
+    }
+
+    @Operation(
+            summary = "Reenviar el código que autoriza un pago",
+            description = "Envía un código nuevo para el mismo pago (invalida el anterior). Hay que esperar 60 s entre envíos."
+    )
+    @ApiResponse(responseCode = "200", description = "Código reenviado")
+    @ApiResponse(responseCode = "422", description = "Aún no pasa la espera o se alcanzó el máximo de envíos",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @PostMapping(value = "/codigo/reenviar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespuestaApi<CodigoPagoResponse>> reenviarCodigo(@Valid @RequestBody ReenviarCodigoRequest request) {
+        CodigoPagoResponse codigo = transaccionService.reenviarCodigo(request.getDesafioId(), controlAcceso.usuarioActual());
+        return ResponseEntity.ok(RespuestaApi.exito("Le enviamos un código nuevo a su correo", codigo));
     }
 
     @Operation(
@@ -105,5 +141,24 @@ public class TransaccionController {
         log.info("Petición POST /api/v1/transacciones/detalle (upc {})", request.getUpc());
         TransaccionHistorialResponse detalle = transaccionService.detalle(request.getUpc(), controlAcceso.usuarioActual());
         return ResponseEntity.ok(RespuestaApi.exito("Detalle del pago", detalle));
+    }
+
+    @Operation(
+            summary = "Ticket del pago en PDF",
+            description = "Comprobante en PDF de un pago EXITOSO del cliente autenticado (también se envía por correo al "
+                    + "aplicarse). Un pago rechazado o pendiente responde 422; uno de otro cliente, 404."
+    )
+    @ApiResponse(responseCode = "200", description = "PDF del ticket",
+            content = @Content(mediaType = MediaType.APPLICATION_PDF_VALUE))
+    @PostMapping(value = "/ticket", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = {MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE})
+    public ResponseEntity<byte[]> ticket(@Valid @RequestBody DetalleTransaccionRequest request) {
+        log.info("Petición POST /api/v1/transacciones/ticket (upc {})", request.getUpc());
+        byte[] pdf = ticketService.generar(request.getUpc(), controlAcceso.usuarioActual());
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("ticket-" + request.getUpc() + ".pdf").build().toString())
+                .body(pdf);
     }
 }

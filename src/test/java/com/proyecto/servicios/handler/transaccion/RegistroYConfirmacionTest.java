@@ -65,12 +65,14 @@ class RegistroYConfirmacionTest {
     private CuentaRepository cuentaRepository;
     @Mock
     private TransaccionRepository transaccionRepository;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventos;
 
     private RegistroTransaccion registro;
 
     @BeforeEach
     void setUp() {
-        registro = new RegistroTransaccion(cuentaRepository, transaccionRepository, RELOJ);
+        registro = new RegistroTransaccion(cuentaRepository, transaccionRepository, RELOJ, eventos);
     }
 
     // ─────────────────────────────
@@ -153,6 +155,8 @@ class RegistroYConfirmacionTest {
         assertEquals("<xml/>", tx.getRespuestaGestoPago());
         assertEquals("REF", r.getReferencia());
         assertEquals("PIN1", r.getPin());
+        // El ticket se envía por correo cuando el pago queda exitoso
+        verify(eventos).publishEvent(new PagoFinalizadoEvent(tx.getId()));
         assertEquals("2026-11-19", r.getFechaProveedor());
         verify(cuentaRepository).findByIdParaActualizar(3L);
     }
@@ -368,7 +372,7 @@ class RegistroYConfirmacionTest {
                 TransaccionRequest.builder().codigo2fa("123456").build(), ANA);
         contexto.setClienteId(1L);
 
-        new DosFactoresHandler(servicio).manejar(contexto);
+        new DosFactoresHandler(servicio, mock(com.proyecto.servicios.service.CodigoVerificacionService.class)).manejar(contexto);
 
         verify(servicio).validarCodigo(1L, "123456");
     }

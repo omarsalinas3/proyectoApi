@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidad – Banco Fiera</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f8fafc; color: #1e293b; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 16px; line-height: 1.55; }
+    h1 { color: #0b6b3a; }
+    h2 { margin-top: 28px; font-size: 18px; }
+    a { color: #0b6b3a; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Política de privacidad</h1>
+  <p>Última actualización: 27 de noviembre de 2026.</p>
+  <p>
+    <strong>Banco Fiera</strong> es un proyecto escolar. Esta política explica qué datos usa la aplicación y
+    para qué.
+  </p>
+
+  <h2>Datos que se usan</h2>
+  <ul>
+    <li>Datos de registro del cliente: nombre, CURP, RFC, correo, teléfono y domicilio.</li>
+    <li>Datos de los pagos: servicio, referencia o teléfono, monto, fecha y folios de autorización.</li>
+    <li>Credenciales: la contraseña se guarda solo como hash (BCrypt) y los datos sensibles se cifran.</li>
+  </ul>
+
+  <h2>Uso del correo electrónico</h2>
+  <p>
+    El correo del cliente se usa únicamente para enviarle el código de verificación al iniciar sesión y el ticket de
+    cada pago aplicado. Los correos salen de una cuenta de Gmail del proyecto mediante la API de Gmail con el permiso
+    <code>gmail.send</code> (solo enviar). La aplicación no lee, modifica, borra ni almacena correos de ninguna cuenta,
+    y no usa los datos de Google para publicidad ni los comparte con terceros.
+  </p>
+
+  <h2>Uso de los datos de Google</h2>
+  <p>
+    El uso y la transferencia de la información recibida de las APIs de Google se apegan a la
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos del Usuario de los
+    Servicios de las APIs de Google</a>, incluidos los requisitos de uso limitado.
+  </p>
+
+  <h2>Conservación y seguridad</h2>
+  <p>
+    Los datos se guardan en la base de datos del proyecto con acceso restringido. Los códigos de verificación se
+    guardan solo como HMAC y vencen a los 5 minutos.
+  </p>
+
+  <h2>Contacto</h2>
+  <p>Para dudas sobre esta política escribe a la dirección de soporte indicada en la pantalla de consentimiento.</p>
+
+  <p><a href="index.html">Volver al inicio</a></p>
+</main>
+</body>
+</html>

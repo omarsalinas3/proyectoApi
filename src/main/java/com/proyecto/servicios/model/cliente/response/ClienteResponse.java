@@ -101,4 +101,8 @@ public class ClienteResponse implements Serializable {
 
     @Schema(description = "Detalle de saldos de la cuenta bancaria")
     private SaldoDTO saldo;
+
+    @Schema(description = "Solo en el registro: código enviado al correo para confirmarlo (POST /api/v1/auth/correo/verificar). "
+            + "Si no viene, el correo no se pudo enviar y se confirma al iniciar sesión.")
+    private LoginResponse verificacionCorreo;
 }

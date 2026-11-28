@@ -13,6 +13,7 @@ import com.proyecto.servicios.repositorys.cliente.CuentaRepository;
 import com.proyecto.servicios.repositorys.transaccion.TransaccionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +47,7 @@ public class RegistroTransaccion {
     private final CuentaRepository cuentaRepository;
     private final TransaccionRepository transaccionRepository;
     private final Clock clock;
+    private final ApplicationEventPublisher eventos;
 
     @Transactional
     public void reservar(ContextoTransaccion contexto) {
@@ -97,6 +99,8 @@ public class RegistroTransaccion {
         tx.setEstatus(EstatusTransaccionEnum.EXITOSA);
         aplicarRespuesta(tx, resultado, respuestaXml);
         log.info("Transacción {} EXITOSA (autorización {})", tx.getUpc(), tx.getNumAutorizacion());
+        // El ticket se envía por correo después del commit, en segundo plano (ver EnvioTicketPorCorreo)
+        eventos.publishEvent(new PagoFinalizadoEvent(tx.getId()));
         return respuesta(tx, resultado);
     }
 
@@ -107,6 +111,8 @@ public class RegistroTransaccion {
         tx.setEstatus(EstatusTransaccionEnum.RECHAZADA);
         aplicarRespuesta(tx, resultado, respuestaXml);
         log.warn("Transacción {} RECHAZADA por GestoPago (código {}); monto liberado", tx.getUpc(), tx.getCodigoRespuesta());
+        // El comprobante del rechazo (con el motivo y la leyenda de aclaraciones) también llega al correo
+        eventos.publishEvent(new PagoFinalizadoEvent(tx.getId()));
         return respuesta(tx, resultado);
     }
 

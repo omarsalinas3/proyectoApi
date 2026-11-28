@@ -39,6 +39,7 @@ public interface ClienteMapper {
     @Mapping(target = "domicilio", ignore = true)
     @Mapping(target = "cuenta", ignore = true)
     @Mapping(target = "login", ignore = true)
+    @Mapping(target = "correoVerificado", ignore = true)
     UsuarioEntity requestToEntity(ClienteRegistroRequest request);
 
     /**
@@ -72,6 +73,7 @@ public interface ClienteMapper {
     @Mapping(target = "domicilio", source = "domicilio")
     @Mapping(target = "cuenta", source = "cuenta")
     @Mapping(target = "saldo", source = "cuenta.saldo")
+    @Mapping(target = "verificacionCorreo", ignore = true)
     ClienteResponse entityToResponse(UsuarioEntity entity);
 
     /**
@@ -115,6 +117,7 @@ public interface ClienteMapper {
     @Mapping(target = "domicilio", ignore = true)
     @Mapping(target = "cuenta", ignore = true)
     @Mapping(target = "login", ignore = true)
+    @Mapping(target = "correoVerificado", ignore = true)
     void updateEntityFromRequest(ClienteUpdateRequest request, @MappingTarget UsuarioEntity entity);
 
     /**

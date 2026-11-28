@@ -26,10 +26,22 @@ public interface DosFactoresService {
     DosFactoresResponse confirmarActivacion(UsuarioAutenticado usuario, String codigo);
 
     /**
-     * Verifica el código 2FA de una operación y lo marca como usado.
+     * Verifica (y consume) el código de la app autenticadora en un pago que no trae código de correo.
      *
-     * @throws com.proyecto.servicios.exception.DosFactoresNoConfiguradoException si el cliente no activó el 2FA.
-     * @throws com.proyecto.servicios.exception.DosFactoresInvalidoException si el código no es válido o ya se usó.
+     * @throws com.proyecto.servicios.exception.DosFactoresNoConfiguradoException si el cliente no tiene app autenticadora
+     *         (debe autorizar el pago con el código enviado al correo).
+     * @throws com.proyecto.servicios.exception.DosFactoresInvalidoException si el código falta, no es válido o ya se usó.
      */
     void validarCodigo(Long clienteId, String codigo);
+
+    /**
+     * Verifica (y consume) un código de la app autenticadora sin lanzar excepción; en un pago se acepta como
+     * alternativa al código enviado por correo.
+     *
+     * @return {@code true} si el cliente tiene la app autenticadora activa y el código es válido.
+     */
+    boolean verificarCodigoTotp(Long clienteId, String codigo);
+
+    /** Indica si el cliente tiene activa la app autenticadora. */
+    boolean estaActivo(Long clienteId);
 }
