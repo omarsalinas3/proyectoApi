@@ -45,24 +45,24 @@ public class ClienteUpdateRequest extends RequestEstricto implements Serializabl
 
     @Schema(description = "Primer nombre del cliente", example = "Carlos")
     @NotBlank(message = "El nombre es obligatorio")
-    @Size(min = 2, max = 50, message = "El nombre debe tener entre 2 y 50 caracteres")
+    @Size(min = 2, max = PatronesValidacion.NOMBRE_MAX, message = "El nombre debe tener entre 2 y 36 caracteres")
     @Pattern(regexp = "^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$", message = "El nombre solo debe contener letras y espacios")
     private String nombre;
 
     @Schema(description = "Segundo nombre (opcional)", example = "Eduardo")
-    @Size(max = 50, message = "El segundo nombre no debe exceder 50 caracteres")
+    @Size(max = PatronesValidacion.NOMBRE_MAX, message = "El segundo nombre no debe exceder 36 caracteres")
     @Pattern(regexp = "^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]*$", message = "El segundo nombre solo debe contener letras y espacios")
     private String segundoNombre;
 
     @Schema(description = "Apellido paterno", example = "Hernández")
     @NotBlank(message = "El apellido paterno es obligatorio")
-    @Size(min = 3, max = 50, message = "El apellido paterno debe tener entre 3 y 50 caracteres")
+    @Size(min = 3, max = PatronesValidacion.NOMBRE_MAX, message = "El apellido paterno debe tener entre 3 y 36 caracteres")
     @Pattern(regexp = "^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$", message = "El apellido paterno solo debe contener letras y espacios")
     private String apellidoPaterno;
 
     @Schema(description = "Apellido materno", example = "López")
     @NotBlank(message = "El apellido materno es obligatorio")
-    @Size(min = 3, max = 50, message = "El apellido materno debe tener entre 3 y 50 caracteres")
+    @Size(min = 3, max = PatronesValidacion.NOMBRE_MAX, message = "El apellido materno debe tener entre 3 y 36 caracteres")
     @Pattern(regexp = "^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$", message = "El apellido materno solo debe contener letras y espacios")
     private String apellidoMaterno;
 

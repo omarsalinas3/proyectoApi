@@ -63,6 +63,26 @@ class ClienteRequestValidationTest {
     }
 
     @Test
+    void curpConXCuandoElApellidoNoTieneVocalInternaEsValida() {
+        // Misma regla que la web y la app: la segunda letra es vocal o «X»
+        assertEquals("[]", mensajes(valido().curp("XXXX950815MDFPZN09").build()));
+        assertTrue(mensajes(valido().curp("HZLC950815HDFRPR03").build()).contains("curp:"));
+        assertTrue(mensajes(valido().curp("HELC950815HZZRPR03").build()).contains("curp:"), "entidad inexistente");
+    }
+
+    @Test
+    void nombresHastaElMasLargoDeMexico() {
+        // «Brhadaranyakopanishadvivekachudamani» (36 letras) es el nombre más largo documentado en México
+        String masLargo = "Brhadaranyakopanishadvivekachudamani";
+        assertEquals(36, masLargo.length());
+        assertEquals("[]", mensajes(valido().nombre(masLargo).segundoNombre(masLargo)
+                .apellidoPaterno(masLargo).apellidoMaterno("Montemayor de la Garza").build()));
+        String m = mensajes(valido().nombre(masLargo + "a").apellidoPaterno(masLargo + "a").build());
+        assertTrue(m.contains("nombre: El nombre debe tener entre 2 y 36 caracteres"), m);
+        assertTrue(m.contains("apellidoPaterno: El apellido paterno debe tener entre 3 y 36 caracteres"), m);
+    }
+
+    @Test
     void passwordDebil() {
         assertTrue(mensajes(valido().password("password").build()).contains("password: La contraseña debe incluir"));
     }
