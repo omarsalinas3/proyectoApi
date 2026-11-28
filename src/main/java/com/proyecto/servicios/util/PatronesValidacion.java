@@ -33,6 +33,13 @@ public final class PatronesValidacion {
     public static final String NUMERO_CUENTA = "^\\d{16}$";
     public static final String MENSAJE_NUMERO_CUENTA = "El número de cuenta debe contener exactamente 16 dígitos numéricos";
 
+    /**
+     * Longitud máxima de nombre, segundo nombre y cada apellido: el nombre más largo documentado en México
+     * («Brhadaranyakopanishadvivekachudamani», registrado en Coahuila) tiene 36 letras; los apellidos compuestos más
+     * largos citados (ej. «Montemayor de la Garza») tienen 22 caracteres.
+     */
+    public static final int NOMBRE_MAX = 36;
+
     private static final String LETRAS = "a-zA-ZáéíóúÁÉÍÓÚñÑüÜ";
 
     // Cuantificadores posesivos (++ y *+): evitan el retroceso que con textos largos congelaba la validación o

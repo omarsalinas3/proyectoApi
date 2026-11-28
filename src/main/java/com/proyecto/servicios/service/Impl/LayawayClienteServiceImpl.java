@@ -143,9 +143,9 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         validarSoloLetras(segundoNombre, false, "El segundo nombre solo debe contener letras y espacios");
         validarSoloLetras(apellidoPaterno, true, "El apellido paterno es obligatorio y solo debe contener letras y espacios");
         validarSoloLetras(apellidoMaterno, true, "El apellido materno es obligatorio y solo debe contener letras y espacios");
-        validarLongitudMinima(nombre, MINIMO_NOMBRE, "El nombre debe tener al menos 2 caracteres");
-        validarLongitudMinima(apellidoPaterno, MINIMO_APELLIDO, "El apellido paterno debe tener al menos 3 caracteres");
-        validarLongitudMinima(apellidoMaterno, MINIMO_APELLIDO, "El apellido materno debe tener al menos 3 caracteres");
+        validarLongitud(nombre, MINIMO_NOMBRE, "El nombre");
+        validarLongitud(apellidoPaterno, MINIMO_APELLIDO, "El apellido paterno");
+        validarLongitud(apellidoMaterno, MINIMO_APELLIDO, "El apellido materno");
 
         String telMovil = dc != null ? descifrar(dc.getTelefonoMovil(), "") : "";
         if (!telMovil.isBlank() && !PATRON_TELEFONO.matcher(telMovil).matches()) {
@@ -201,9 +201,14 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         }
     }
 
-    private static void validarLongitudMinima(String valor, int minimo, String mensaje) {
-        if (valor.trim().length() < minimo) {
-            throw new ValidacionNegocioException(mensaje);
+    /** Nombres y apellidos: mínimo indicado y máximo {@link PatronesValidacion#NOMBRE_MAX} caracteres. */
+    private static void validarLongitud(String valor, int minimo, String campo) {
+        int largo = valor.trim().length();
+        if (largo < minimo) {
+            throw new ValidacionNegocioException(campo + " debe tener al menos " + minimo + " caracteres");
+        }
+        if (largo > PatronesValidacion.NOMBRE_MAX) {
+            throw new ValidacionNegocioException(campo + " no debe exceder " + PatronesValidacion.NOMBRE_MAX + " caracteres");
         }
     }
 
@@ -346,11 +351,11 @@ public class LayawayClienteServiceImpl implements LayawayClienteService {
         if (tieneTexto(dp.getNombre())) usuario.setNombre(dp.getNombre().trim());
         if (dp.getSegundoNombre() != null) usuario.setSegundoNombre(dp.getSegundoNombre().trim());
         if (tieneTexto(dp.getApellidoPaterno())) {
-            validarLongitudMinima(dp.getApellidoPaterno(), MINIMO_APELLIDO, "El apellido paterno debe tener al menos 3 caracteres");
+            validarLongitud(dp.getApellidoPaterno(), MINIMO_APELLIDO, "El apellido paterno");
             usuario.setApellidoPaterno(dp.getApellidoPaterno().trim());
         }
         if (tieneTexto(dp.getApellidoMaterno())) {
-            validarLongitudMinima(dp.getApellidoMaterno(), MINIMO_APELLIDO, "El apellido materno debe tener al menos 3 caracteres");
+            validarLongitud(dp.getApellidoMaterno(), MINIMO_APELLIDO, "El apellido materno");
             usuario.setApellidoMaterno(dp.getApellidoMaterno().trim());
         }
         asignarSiNoEsNulo(dp.getFechaNacimiento(), usuario::setFechaNacimiento);

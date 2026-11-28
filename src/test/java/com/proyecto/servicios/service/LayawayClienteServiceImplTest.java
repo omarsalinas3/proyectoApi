@@ -287,6 +287,8 @@ class LayawayClienteServiceImplTest {
         assertRechazo(personales().nombre("C"), null, null, "al menos 2");
         assertRechazo(personales().apellidoPaterno("Li"), null, null, "al menos 3");
         assertRechazo(personales().apellidoMaterno("Wu"), null, null, "al menos 3");
+        assertRechazo(personales().nombre("a".repeat(37)), null, null, "no debe exceder 36");
+        assertRechazo(personales().apellidoPaterno("a".repeat(37)), null, null, "no debe exceder 36");
     }
 
     @Test
