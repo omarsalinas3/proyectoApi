@@ -39,7 +39,11 @@ public class SecurityConfig {
             "/v3/api-docs/**",
             "/actuator/health",
             "/actuator/health/**",
-            "/error"
+            "/error",
+            // Páginas informativas públicas (las pide Google para la pantalla de consentimiento de la API de Gmail)
+            "/",
+            "/index.html",
+            "/privacidad.html"
     };
 
     /**
@@ -66,9 +70,13 @@ public class SecurityConfig {
                         .accessDeniedHandler(securityErrorHandler))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(RUTAS_PUBLICAS).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/correo/verificar",
+                                "/api/v1/auth/correo/reenviar").permitAll()
                         // Onboarding: alta de clientes. Las banderas 2 y 3 de layaway exigen token en el controlador.
                         .requestMatchers(HttpMethod.POST, "/api/v1/clientes", "/api/v1/layaway/cliente").permitAll()
+                        // Catálogos del formulario de registro (ocupaciones, tabulador de ingresos y códigos postales)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/catalogos/registro").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/catalogos/codigos-postales").permitAll()
                         .requestMatchers("/personas", "/personasActualiza", "/personasElimina").hasRole(ejecutivo)
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, authService),

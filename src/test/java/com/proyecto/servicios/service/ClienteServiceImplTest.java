@@ -69,6 +69,9 @@ class ClienteServiceImplTest {
     @Mock
     private ClienteMapper clienteMapper;
 
+    @Mock
+    private com.proyecto.servicios.correo.ValidadorDominioCorreo validadorDominioCorreo;
+
     @InjectMocks
     private ClienteServiceImpl clienteService;
 

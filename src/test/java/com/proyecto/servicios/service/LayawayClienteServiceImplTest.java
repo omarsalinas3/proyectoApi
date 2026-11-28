@@ -67,6 +67,9 @@ class LayawayClienteServiceImplTest {
     @Mock
     private ClienteMapper clienteMapper;
 
+    @Mock
+    private com.proyecto.servicios.correo.ValidadorDominioCorreo validadorDominioCorreo;
+
     @InjectMocks
     private LayawayClienteServiceImpl servicio;
 
@@ -281,6 +284,9 @@ class LayawayClienteServiceImplTest {
         assertRechazo(personales().apellidoPaterno("H3rnández"), null, null, "apellido paterno");
         assertRechazo(personales().apellidoMaterno(null), null, null, "apellido materno");
         assertRechazo(personales().apellidoMaterno("L0pez"), null, null, "apellido materno");
+        assertRechazo(personales().nombre("C"), null, null, "al menos 2");
+        assertRechazo(personales().apellidoPaterno("Li"), null, null, "al menos 3");
+        assertRechazo(personales().apellidoMaterno("Wu"), null, null, "al menos 3");
     }
 
     @Test

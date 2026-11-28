@@ -119,12 +119,45 @@ class DosFactoresServiceImplTest {
     }
 
     @Test
-    @DisplayName("validarCodigo sin 2FA activo o sin secreto exige activarlo primero")
+    @DisplayName("Pago sin código de correo y sin app autenticadora (o sin secreto): se pide el código del correo")
     void validarSinConfigurar() {
-        assertThrows(DosFactoresNoConfiguradoException.class, () -> servicio.validarCodigo(5L, "123456"));
+        DosFactoresNoConfiguradoException ex = assertThrows(DosFactoresNoConfiguradoException.class,
+                () -> servicio.validarCodigo(5L, "123456"));
+        assertTrue(ex.getMessage().contains("correo"), ex.getMessage());
 
         login.setTotpActivo(true);
         assertThrows(DosFactoresNoConfiguradoException.class, () -> servicio.validarCodigo(5L, "123456"));
+        verify(loginRepository, never()).save(any(LoginEntity.class));
+    }
+
+    @Test
+    @DisplayName("Pago con app autenticadora activa y sin código: código inválido")
+    void pagoSinCodigoConTotpActivo() {
+        login.setTotpActivo(true);
+        login.setTotpSecretoCifrado("cifrado:" + totp.generarSecreto());
+
+        assertThrows(DosFactoresInvalidoException.class, () -> servicio.validarCodigo(5L, " "));
+        assertThrows(DosFactoresInvalidoException.class, () -> servicio.validarCodigo(5L, null));
+    }
+
+    @Test
+    @DisplayName("verificarCodigoTotp: válido una vez; inválido, reutilizado o sin TOTP devuelve false sin excepción")
+    void verificarCodigoTotp() {
+        String secreto = totp.generarSecreto();
+        String codigo = totp.codigoEn(secreto, AHORA);
+        assertFalse(servicio.verificarCodigoTotp(5L, codigo), "sin TOTP activo");
+        assertFalse(servicio.estaActivo(5L));
+
+        login.setTotpActivo(true);
+        login.setTotpSecretoCifrado("cifrado:" + secreto);
+        assertTrue(servicio.estaActivo(5L));
+        assertFalse(servicio.verificarCodigoTotp(5L, "000000x"));
+        assertTrue(servicio.verificarCodigoTotp(5L, codigo));
+        assertFalse(servicio.verificarCodigoTotp(5L, codigo), "un código no se acepta dos veces");
+        when(loginRepository.findByUsuarioId(9L)).thenReturn(Optional.empty());
+        assertFalse(servicio.verificarCodigoTotp(9L, codigo));
+        assertFalse(servicio.estaActivo(9L));
+        assertFalse(servicio.estaActivo(null));
     }
 
     @Test

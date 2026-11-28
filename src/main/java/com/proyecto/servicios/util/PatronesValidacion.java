@@ -39,7 +39,10 @@ public final class PatronesValidacion {
     // provocaba StackOverflowError. @Size no protege, porque el validador evalúa todas las reglas del campo.
     public static final String NACIONALIDAD = "^[" + LETRAS + "]++(?: [" + LETRAS + "]++)*+$";
     public static final String OCUPACION = "^[" + LETRAS + "][" + LETRAS + " .,-]*+$";
-    public static final String CORREO = "^[A-Za-z0-9._%+-]++@(?:[A-Za-z0-9-]++\\.)++[A-Za-z]{2,}+$";
+    // Usuario sin punto al inicio/final ni puntos seguidos; dominio con etiquetas que no empiezan ni terminan en guion y
+    // una extensión de 2 a 24 letras (ej. ana.p@mi-dominio.com.mx).
+    public static final String CORREO = "^(?!\\.)(?!.*\\.\\.)[A-Za-z0-9._%+-]{1,64}+(?<!\\.)@"
+            + "(?:(?!-)[A-Za-z0-9-]{1,63}+(?<!-)\\.)++[A-Za-z]{2,24}+$";
 
     // (?u) hace que ignorar mayúsculas también aplique a letras acentuadas: sin él se rechazaba "unión libre"
     public static final String ESTADO_CIVIL = "(?iu)^(SOLTERO|SOLTERA|CASADO|CASADA|UNI[OÓ]N[ _]?LIBRE|CONCUBINATO"

@@ -57,4 +57,30 @@ public class LoginResponse implements Serializable {
 
     @Schema(description = "Rol del usuario autenticado (CLIENTE o EJECUTIVO)", example = "CLIENTE")
     private String rol;
+
+    @Schema(description = "true si el cliente tiene activa la app autenticadora; entonces cada pago pide su código",
+            example = "false")
+    private Boolean dosFactoresActivo;
+
+    @Schema(description = "true cuando falta el segundo paso: envíe el código a POST /api/v1/auth/login/verificar "
+            + "con el desafioId (todavía no hay token)", example = "true")
+    private Boolean requiereCodigo;
+
+    @Schema(description = "Identificador del segundo paso del inicio de sesión", example = "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f")
+    private String desafioId;
+
+    @Schema(description = "Cómo llega el código: CORREO o TOTP (app autenticadora)", example = "CORREO")
+    private String metodoVerificacion;
+
+    @Schema(description = "Correo enmascarado al que se envió el código", example = "sa*******@gmail.com")
+    private String destinoCodigo;
+
+    @Schema(description = "Segundos de vigencia del código", example = "300")
+    private Long codigoExpiraEnSegundos;
+
+    @Schema(description = "Segundos que faltan para poder pedir otro código", example = "60")
+    private Long reenvioDisponibleEnSegundos;
+
+    @Schema(description = "true si también puede usar el código de su app autenticadora", example = "false")
+    private Boolean totpDisponible;
 }

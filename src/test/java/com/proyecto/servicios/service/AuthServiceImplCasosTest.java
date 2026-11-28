@@ -52,7 +52,7 @@ class AuthServiceImplCasosTest {
     private final CryptoService cryptoService = mock(CryptoService.class);
     private final JwtService jwtService = mock(JwtService.class);
     private final AuthServiceImpl servicio = new AuthServiceImpl(loginRepository, usuarioRepository, cryptoService,
-            jwtService, Clock.fixed(AHORA, ZoneOffset.UTC));
+            jwtService, Clock.fixed(AHORA, ZoneOffset.UTC), mock(com.proyecto.servicios.service.CodigoVerificacionService.class));
 
     private UsuarioEntity usuario;
     private LoginEntity login;

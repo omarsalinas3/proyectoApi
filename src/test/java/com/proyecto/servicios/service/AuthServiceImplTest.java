@@ -114,7 +114,9 @@ class AuthServiceImplTest {
         when(cryptoService.verifyPassword("PasswordInvalido", "hashed_password_123")).thenReturn(false);
 
         assertThrows(CredencialesInvalidasException.class, () -> authService.login(request));
-        verify(loginRepository, never()).save(any(LoginEntity.class));
+        // El intento fallido se guarda para bloquear el acceso tras 5 contraseñas incorrectas
+        assertEquals(1, loginEntity.getIntentosFallidos());
+        verify(loginRepository).save(loginEntity);
     }
 
     @Test

@@ -94,6 +94,11 @@ public class UsuarioEntity implements Serializable {
     @Builder.Default
     private Boolean activo = true;
 
+    /** El cliente confirmó su correo con el código del registro; sin esto no se le entrega token. */
+    @Column(name = "correo_verificado", nullable = false)
+    @Builder.Default
+    private Boolean correoVerificado = false;
+
     @CreationTimestamp
     @Column(name = "fecha_registro", nullable = false, updatable = false)
     private OffsetDateTime fechaRegistro;

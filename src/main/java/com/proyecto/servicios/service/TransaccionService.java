@@ -4,8 +4,11 @@ import com.proyecto.servicios.model.common.PaginaResponse;
 import com.proyecto.servicios.model.transaccion.request.HistorialTransaccionesRequest;
 import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialResponse;
 import com.proyecto.servicios.model.transaccion.request.TransaccionRequest;
+import com.proyecto.servicios.model.transaccion.response.CodigoPagoResponse;
 import com.proyecto.servicios.model.transaccion.response.TransaccionResponse;
 import com.proyecto.servicios.security.UsuarioAutenticado;
+
+import java.math.BigDecimal;
 
 /**
  * Transacciones de pago/venta con GestoPago.
@@ -34,4 +37,14 @@ public interface TransaccionService {
      * Detalle de un pago del cliente autenticado.
      */
     TransaccionHistorialResponse detalle(String upc, UsuarioAutenticado usuario);
+
+    /**
+     * Envía al correo del cliente el código que autoriza pagar {@code monto} del producto {@code idProducto}.
+     */
+    CodigoPagoResponse solicitarCodigo(Long idProducto, BigDecimal monto, UsuarioAutenticado usuario);
+
+    /**
+     * Envía otro código para el mismo pago.
+     */
+    CodigoPagoResponse reenviarCodigo(String desafioId, UsuarioAutenticado usuario);
 }

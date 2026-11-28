@@ -38,7 +38,8 @@ class HistorialTransaccionesTest {
     private final TransaccionRepository transacciones = mock(TransaccionRepository.class);
     private final ProductoCatalogoRepository productos = mock(ProductoCatalogoRepository.class);
     private final TransaccionServiceImpl servicio = new TransaccionServiceImpl(mock(SendTxHandler.class), mock(ConfirmTxHandler.class),
-            transacciones, productos, new EnriquecedorCatalogo("https://img.test"));
+            transacciones, productos, new EnriquecedorCatalogo("https://img.test"),
+            mock(com.proyecto.servicios.service.CodigoVerificacionService.class));
     private final UsuarioAutenticado ana = new UsuarioAutenticado(7L, "ana", RolEnum.CLIENTE);
 
     private static TransaccionEntity pago(String upc, long usuarioId, String referencia) {

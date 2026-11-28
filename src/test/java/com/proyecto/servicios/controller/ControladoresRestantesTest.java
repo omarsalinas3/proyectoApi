@@ -59,7 +59,8 @@ class ControladoresRestantesTest {
     void transacciones() {
         when(controlAcceso.usuarioActual()).thenReturn(ANA);
         TransaccionService servicio = mock(TransaccionService.class);
-        TransaccionController controller = new TransaccionController(servicio, controlAcceso);
+        TransaccionController controller = new TransaccionController(servicio, controlAcceso,
+                mock(com.proyecto.servicios.service.TicketService.class));
         TransaccionResponse tx = TransaccionResponse.builder().upc("UPC1").mensajeProveedor("Aplicada").build();
         TransaccionRequest request = TransaccionRequest.builder().build();
         when(servicio.enviar(request, ANA)).thenReturn(tx);

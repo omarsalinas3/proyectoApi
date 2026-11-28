@@ -13,6 +13,7 @@ import com.proyecto.servicios.repositorys.cliente.UsuarioRepository;
 import com.proyecto.servicios.security.JwtService;
 import com.proyecto.servicios.security.UsuarioAutenticado;
 import com.proyecto.servicios.service.AuthService;
+import com.proyecto.servicios.service.CodigoVerificacionService;
 import com.proyecto.servicios.util.CryptoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +52,18 @@ public class AuthServiceImpl implements AuthService {
     private final CryptoService cryptoService;
     private final JwtService jwtService;
     private final Clock clock;
+    private final CodigoVerificacionService codigoVerificacion;
+
+    /** Sin correo confirmado (código del registro) no se entrega token. */
+    @Value("${seguridad.registro.verificar-correo:true}")
+    private boolean exigirCorreoVerificado;
+
+    /** Contraseñas incorrectas seguidas antes de bloquear el acceso. */
+    @Value("${seguridad.login.intentos-maximos:5}")
+    private int intentosMaximos = 5;
+
+    @Value("${seguridad.login.bloqueo-minutos:15}")
+    private long minutosBloqueo = 15;
 
     @Value("${seguridad.sesion.default-timeout-seconds:300}")
     private Integer defaultTimeoutSeconds;
@@ -62,7 +75,8 @@ public class AuthServiceImpl implements AuthService {
     private String ejecutivoPassword;
 
     @Override
-    @Transactional
+    // Los intentos fallidos y el bloqueo se guardan aunque la contraseña sea incorrecta
+    @Transactional(noRollbackFor = CredencialesInvalidasException.class)
     public LoginResponse login(LoginRequest request) {
         if (request == null || request.getUsername() == null || request.getUsername().isBlank()) {
             throw new ValidacionNegocioException("El nombre de usuario es obligatorio");
@@ -86,15 +100,78 @@ public class AuthServiceImpl implements AuthService {
                     return new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
                 });
 
+        validarNoBloqueado(loginEntity);
         if (bandera == 1) {
             autenticarConContrasena(request, loginEntity, rawUsername);
         } else {
             autenticarConFaceId(request, loginEntity, rawUsername);
         }
+        loginEntity.setIntentosFallidos(0);
+        loginEntity.setBloqueadoHasta(null);
 
         UsuarioEntity usuario = loginEntity.getUsuario();
         validarClienteActivo(usuario);
 
+        if (exigirCorreoVerificado && usuario != null && !Boolean.TRUE.equals(usuario.getCorreoVerificado())) {
+            log.info("Credenciales válidas para {}, pero falta confirmar el correo", rawUsername);
+            loginRepository.save(loginEntity);
+            return respuestaDesafio(codigoVerificacion.iniciarVerificacionCorreo(loginEntity, rawUsername), rawUsername);
+        }
+        return emitirSesion(loginEntity, rawUsername);
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse iniciarVerificacionRegistro(String username) {
+        if (!exigirCorreoVerificado) {
+            return null;
+        }
+        LoginEntity loginEntity = buscarLogin(username.trim())
+                .orElseThrow(() -> new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS));
+        return respuestaDesafio(codigoVerificacion.iniciarVerificacionCorreo(loginEntity, username.trim()), username.trim());
+    }
+
+    @Override
+    @Transactional(noRollbackFor = CredencialesInvalidasException.class)
+    public LoginResponse verificarCorreo(String desafioId, String codigo) {
+        CodigoVerificacionService.Verificado verificado = codigoVerificacion.verificarCorreo(desafioId, codigo);
+        // El cliente pudo ser dado de baja entre el registro y la confirmación
+        validarClienteActivo(verificado.login().getUsuario());
+        return emitirSesion(verificado.login(), verificado.usuarioLogin());
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse reenviarCodigoCorreo(String desafioId) {
+        return respuestaDesafio(codigoVerificacion.reenviarVerificacionCorreo(desafioId), null);
+    }
+
+    /** Tras varias contraseñas incorrectas seguidas el acceso se bloquea unos minutos (contra fuerza bruta). */
+    private void validarNoBloqueado(LoginEntity loginEntity) {
+        OffsetDateTime hasta = loginEntity.getBloqueadoHasta();
+        OffsetDateTime ahora = OffsetDateTime.now(clock);
+        if (hasta != null && hasta.isAfter(ahora)) {
+            long minutos = Math.max(1, (Duration.between(ahora, hasta).getSeconds() + 59) / 60);
+            throw new CredencialesInvalidasException(String.format(
+                    "Por seguridad bloqueamos el acceso por varios intentos fallidos; intenta de nuevo en %d minutos", minutos));
+        }
+    }
+
+    private void registrarIntentoFallido(LoginEntity loginEntity) {
+        int intentos = (loginEntity.getIntentosFallidos() != null ? loginEntity.getIntentosFallidos() : 0) + 1;
+        if (intentos >= intentosMaximos) {
+            loginEntity.setIntentosFallidos(0);
+            loginEntity.setBloqueadoHasta(OffsetDateTime.now(clock).plusMinutes(minutosBloqueo));
+            log.warn("Acceso del cliente {} bloqueado {} minutos por {} intentos fallidos",
+                    loginEntity.getUsuario() != null ? loginEntity.getUsuario().getId() : null, minutosBloqueo, intentos);
+        } else {
+            loginEntity.setIntentosFallidos(intentos);
+        }
+        loginRepository.save(loginEntity);
+    }
+
+    private LoginResponse emitirSesion(LoginEntity loginEntity, String rawUsername) {
+        UsuarioEntity usuario = loginEntity.getUsuario();
         OffsetDateTime ahora = OffsetDateTime.now(clock);
         int timeout = timeoutDe(loginEntity);
 
@@ -117,6 +194,22 @@ public class AuthServiceImpl implements AuthService {
                 .token(token)
                 .tipoToken(TIPO_TOKEN)
                 .expiraEnSegundos(jwtService.getExpiracionSegundos())
+                .dosFactoresActivo(Boolean.TRUE.equals(loginEntity.getTotpActivo()))
+                .requiereCodigo(false)
+                .build();
+    }
+
+    private static LoginResponse respuestaDesafio(CodigoVerificacionService.Desafio desafio, String username) {
+        return LoginResponse.builder()
+                .username(username)
+                .rol(RolEnum.CLIENTE.name())
+                .sesionActiva(false)
+                .requiereCodigo(true)
+                .desafioId(desafio.id())
+                .metodoVerificacion(CodigoVerificacionService.METODO_CORREO)
+                .destinoCodigo(desafio.destino())
+                .codigoExpiraEnSegundos(desafio.expiraEnSegundos())
+                .reenvioDisponibleEnSegundos(desafio.reenvioEnSegundos())
                 .build();
     }
 
@@ -241,6 +334,7 @@ public class AuthServiceImpl implements AuthService {
                 .tiempoInactividadSegundos(limiteSegundos)
                 .segundosRestantesInactividad(segundosRestantes)
                 .ultimaActividad(ahora.toLocalDate())
+                .dosFactoresActivo(Boolean.TRUE.equals(loginEntity.getTotpActivo()))
                 .build();
     }
 
@@ -273,6 +367,7 @@ public class AuthServiceImpl implements AuthService {
         }
         if (!cryptoService.verifyPassword(request.getPassword(), loginEntity.getPasswordHash())) {
             log.warn("Contraseña incorrecta para el usuario: {}", rawUsername);
+            registrarIntentoFallido(loginEntity);
             throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
         }
         if (cryptoService.requiereMigracionHash(loginEntity.getPasswordHash())) {
@@ -293,6 +388,7 @@ public class AuthServiceImpl implements AuthService {
         }
         if (registeredPrecision.compareTo(BigDecimal.valueOf(request.getFaceIdBiometrico())) != 0) {
             log.warn("Fallo de coincidencia Face ID biométrico para el usuario: {}", rawUsername);
+            registrarIntentoFallido(loginEntity);
             throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
         }
         log.info("Autenticación biométrica Face ID exitosa para usuario: {}", rawUsername);

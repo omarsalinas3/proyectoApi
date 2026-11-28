@@ -8,6 +8,7 @@ import com.proyecto.servicios.model.cliente.response.ClienteResponse;
 import com.proyecto.servicios.model.common.PaginaResponse;
 import com.proyecto.servicios.model.common.RespuestaApi;
 import com.proyecto.servicios.security.ControlAcceso;
+import com.proyecto.servicios.service.AuthService;
 import com.proyecto.servicios.service.ClienteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -51,13 +52,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClienteController {
 
     private final ClienteService clienteService;
+    private final AuthService authService;
     private final ControlAcceso controlAcceso;
 
     @Operation(
             summary = "Registrar cliente (onboarding, público)",
             description = "Registra un cliente mayor de edad validando unicidad de CURP, RFC, correo y usuario. Genera su cuenta "
                     + "de 16 dígitos con saldo inicial 0.00 y estatus ACTIVA. Los campos controlados por el servidor (id, activo, "
-                    + "cuenta, saldos, fechas) no se aceptan en la petición."
+                    + "cuenta, saldos, fechas) no se aceptan en la petición. Envía un código al correo: datos.verificacionCorreo "
+                    + "trae el desafioId para confirmarlo en POST /api/v1/auth/correo/verificar, que entrega el token."
     )
     @ApiResponse(responseCode = "201", description = "Cliente registrado y cuenta aperturada")
     @ApiResponse(responseCode = "409", description = "CURP, RFC, correo o usuario ya registrados",
@@ -68,7 +71,17 @@ public class ClienteController {
     public ResponseEntity<RespuestaApi<ClienteResponse>> registrarCliente(@Valid @RequestBody ClienteRegistroRequest request) {
         log.info("Petición POST /api/v1/clientes");
         ClienteResponse cliente = clienteService.registrarCliente(request);
-        return new ResponseEntity<>(RespuestaApi.exito("Cliente y cuenta bancaria registrados exitosamente", cliente), HttpStatus.CREATED);
+        String mensaje = "Cliente y cuenta bancaria registrados exitosamente";
+        try {
+            // El registro ya quedó guardado: si el correo falla, el cliente lo confirma después al iniciar sesión
+            cliente.setVerificacionCorreo(authService.iniciarVerificacionRegistro(request.getUsername()));
+            if (cliente.getVerificacionCorreo() != null) {
+                mensaje = "Cliente registrado; confirme su correo con el código que le enviamos";
+            }
+        } catch (RuntimeException e) {
+            log.error("Cliente {} registrado, pero no se pudo enviar el código de confirmación: {}", cliente.getId(), e.getMessage());
+        }
+        return new ResponseEntity<>(RespuestaApi.exito(mensaje, cliente), HttpStatus.CREATED);
     }
 
     @Operation(

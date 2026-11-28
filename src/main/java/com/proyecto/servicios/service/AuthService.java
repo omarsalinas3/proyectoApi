@@ -64,4 +64,21 @@ public interface AuthService {
      * @throws com.proyecto.servicios.exception.SesionExpiradaException si la sesión ya no es válida.
      */
     void validarSesionToken(Long clienteId);
+
+    /**
+     * Envía el código para confirmar el correo de un cliente recién registrado.
+     *
+     * @return el código pendiente (requiereCodigo = true, sin token), o {@code null} si la confirmación está desactivada.
+     */
+    LoginResponse iniciarVerificacionRegistro(String username);
+
+    /**
+     * Confirma el correo con el código recibido y entrega el token (la sesión queda iniciada).
+     */
+    LoginResponse verificarCorreo(String desafioId, String codigo);
+
+    /**
+     * Envía otro código de confirmación del correo.
+     */
+    LoginResponse reenviarCodigoCorreo(String desafioId);
 }

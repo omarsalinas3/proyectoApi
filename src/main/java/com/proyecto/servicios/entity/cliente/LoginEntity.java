@@ -100,4 +100,13 @@ public class LoginEntity implements Serializable {
      */
     @Column(name = "totp_ultimo_paso")
     private Long totpUltimoPaso;
+
+    /** Contraseñas incorrectas seguidas; al llegar al máximo se bloquea el acceso un tiempo. */
+    @Column(name = "intentos_fallidos", nullable = false)
+    @Builder.Default
+    private Integer intentosFallidos = 0;
+
+    /** Hasta cuándo está bloqueado el inicio de sesión por intentos fallidos ({@code null} = sin bloqueo). */
+    @Column(name = "bloqueado_hasta")
+    private OffsetDateTime bloqueadoHasta;
 }

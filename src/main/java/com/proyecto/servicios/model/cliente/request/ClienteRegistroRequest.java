@@ -54,13 +54,13 @@ public class ClienteRegistroRequest extends RequestEstricto implements Serializa
 
     @Schema(description = "Apellido paterno", example = "Hernández")
     @NotBlank(message = "El apellido paterno es obligatorio")
-    @Size(min = 2, max = 50, message = "El apellido paterno debe tener entre 2 y 50 caracteres")
+    @Size(min = 3, max = 50, message = "El apellido paterno debe tener entre 3 y 50 caracteres")
     @Pattern(regexp = "^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$", message = "El apellido paterno solo debe contener letras y espacios")
     private String apellidoPaterno;
 
     @Schema(description = "Apellido materno", example = "López")
     @NotBlank(message = "El apellido materno es obligatorio")
-    @Size(min = 2, max = 50, message = "El apellido materno debe tener entre 2 y 50 caracteres")
+    @Size(min = 3, max = 50, message = "El apellido materno debe tener entre 3 y 50 caracteres")
     @Pattern(regexp = "^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\\s]+$", message = "El apellido materno solo debe contener letras y espacios")
     private String apellidoMaterno;
 
@@ -155,7 +155,15 @@ public class ClienteRegistroRequest extends RequestEstricto implements Serializa
     @Schema(description = "Ingreso mensual comprobable (mayor a cero)", example = "35000.00")
     @NotNull(message = "El ingreso mensual es obligatorio")
     @DecimalMin(value = "0.01", inclusive = true, message = "El ingreso mensual debe ser mayor a cero")
+    @DecimalMax(value = "9999999.99", message = "El ingreso mensual no debe exceder 9,999,999.99")
+    @Digits(integer = 7, fraction = 2, message = "El ingreso mensual debe tener como máximo 2 decimales")
     private BigDecimal ingresoMensual;
+
+    @Schema(description = "Clave del rango de ingreso del tabulador (GET /api/v1/catalogos/registro); el ingreso mensual "
+            + "debe caer dentro del rango", example = "DE_20000_A_35000")
+    @Size(max = 30, message = "El rango de ingreso no debe exceder 30 caracteres")
+    @Pattern(regexp = "^[A-Z0-9_]*$", message = "El rango de ingreso debe ser una clave del catálogo (ej. DE_20000_A_35000)")
+    private String rangoIngreso;
 
     @Schema(description = "URL o identificador del documento de identidad INE digitalizado", example = "https://storage.banco.com/docs/ine_carlos.pdf")
     @Size(max = 500, message = "La URL del documento INE no debe exceder 500 caracteres")
