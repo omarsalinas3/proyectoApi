@@ -12,9 +12,7 @@ sigue completa y lista: se vuelve a ella cambiando una variable de entorno, sin 
 | `GESTOPAGO_MODO` | `real` | Se usan los clientes Feign hacia `gestopago.portalventas.net` (TLS, token diario, límites) |
 | `GESTOPAGO_SIMULADO_LATENCIA_MS` | `800` (por defecto) | Retardo de cada respuesta simulada, para que se vean los estados de carga |
 
-Al arrancar en modo simulado el log muestra `GestoPago en MODO SIMULADO`, no se hace el handshake TLS con el proveedor
-y `GET /api/v1/productos` responde `"modoProveedor": "SIMULADO"`. La web y la app móvil leen ese campo y muestran un
-aviso permanente de **Modo simulación** para que nadie confunda una prueba con un cobro real.
+Al arrancar con `GESTOPAGO_MODO=simulado` el backend utiliza los clientes internos del paquete `simulador` sin hacer el handshake TLS externo. Tanto la aplicación web como la móvil presentan la experiencia bancaria completa de **Banco Fiera** sin mostrar avisos ni etiquetas de simulación en la interfaz de usuario.
 
 ## Qué se simula y qué no
 
