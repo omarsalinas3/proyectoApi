@@ -72,7 +72,7 @@ class AuthServiceImplCasosTest {
         usuario.setLogin(login);
         when(cryptoService.hashBusqueda(anyString())).thenAnswer(i -> "h:" + i.getArgument(0));
         when(loginRepository.findByUsernameHash("h:ana")).thenReturn(Optional.of(login));
-        when(jwtService.generarToken(any())).thenReturn("jwt");
+        when(jwtService.generarToken(any(), anyString())).thenReturn("jwt");
         when(jwtService.getExpiracionSegundos()).thenReturn(1800L);
     }
 
@@ -172,7 +172,7 @@ class AuthServiceImplCasosTest {
             LoginResponse r = servicio.login(peticion(1, "ana", "Clave1!", null));
 
             assertNull(r.getUsuarioId());
-            verify(jwtService).generarToken(new UsuarioAutenticado(null, "ana", RolEnum.CLIENTE));
+            verify(jwtService).generarToken(eq(new UsuarioAutenticado(null, "ana", RolEnum.CLIENTE)), anyString());
         }
 
         @Test
@@ -219,7 +219,7 @@ class AuthServiceImplCasosTest {
 
             LoginRequest request = peticion(1, "ejecutivo", "Clave#Ejecutivo1", null);
             assertThrows(CredencialesInvalidasException.class, () -> servicio.login(request));
-            verify(jwtService, never()).generarToken(any());
+            verify(jwtService, never()).generarToken(any(), anyString());
         }
 
         @Test
@@ -322,15 +322,15 @@ class AuthServiceImplCasosTest {
             when(loginRepository.findConUsuarioByUsuarioId(5L)).thenReturn(Optional.of(login));
             when(loginRepository.findConUsuarioByUsuarioId(9L)).thenReturn(Optional.empty());
 
-            assertThrows(CredencialesInvalidasException.class, () -> servicio.validarSesionToken(9L));
+            assertThrows(CredencialesInvalidasException.class, () -> servicio.validarSesionToken(9L, null));
 
             usuario.setActivo(false);
-            SesionExpiradaException baja = assertThrows(SesionExpiradaException.class, () -> servicio.validarSesionToken(5L));
+            SesionExpiradaException baja = assertThrows(SesionExpiradaException.class, () -> servicio.validarSesionToken(5L, null));
             assertTrue(baja.getMessage().contains("dado de baja"), baja.getMessage());
 
             usuario.setActivo(true);
             login.setUltimaActividad(AHORA_ODT.minusSeconds(121));
-            SesionExpiradaException inactiva = assertThrows(SesionExpiradaException.class, () -> servicio.validarSesionToken(5L));
+            SesionExpiradaException inactiva = assertThrows(SesionExpiradaException.class, () -> servicio.validarSesionToken(5L, null));
             assertTrue(inactiva.getMessage().contains("121 segundos"), inactiva.getMessage());
             assertFalse(login.getSesionActiva());
             verify(loginRepository).save(login);

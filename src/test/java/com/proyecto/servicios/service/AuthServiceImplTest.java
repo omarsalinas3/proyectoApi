@@ -223,7 +223,7 @@ class AuthServiceImplTest {
         when(cryptoService.hashBusqueda("carlos.h95")).thenReturn("enc_carlos.h95");
         when(loginRepository.findByUsernameHash("enc_carlos.h95")).thenReturn(Optional.of(loginEntity));
         when(cryptoService.verifyPassword("Password123!", "hashed_password_123")).thenReturn(true);
-        when(jwtService.generarToken(any())).thenReturn("token.jwt.firmado");
+        when(jwtService.generarToken(any(), anyString())).thenReturn("token.jwt.firmado");
         when(jwtService.getExpiracionSegundos()).thenReturn(1800L);
 
         LoginResponse response = authService.login(
@@ -233,8 +233,8 @@ class AuthServiceImplTest {
         assertEquals("Bearer", response.getTipoToken());
         assertEquals("CLIENTE", response.getRol());
         assertEquals(1L, response.getUsuarioId());
-        verify(jwtService).generarToken(new com.proyecto.servicios.security.UsuarioAutenticado(
-                1L, "carlos.h95", com.proyecto.servicios.enums.RolEnum.CLIENTE));
+        verify(jwtService).generarToken(eq(new com.proyecto.servicios.security.UsuarioAutenticado(
+                1L, "carlos.h95", com.proyecto.servicios.enums.RolEnum.CLIENTE)), anyString());
     }
 
     @Test
@@ -242,7 +242,7 @@ class AuthServiceImplTest {
     void testLoginEjecutivo() {
         ReflectionTestUtils.setField(authService, "ejecutivoUsuario", "ejecutivo");
         ReflectionTestUtils.setField(authService, "ejecutivoPassword", "ClaveEjecutivo#2026");
-        when(jwtService.generarToken(any())).thenReturn("token.ejecutivo");
+        when(jwtService.generarToken(any(), anyString())).thenReturn("token.ejecutivo");
 
         LoginResponse response = authService.login(
                 LoginRequest.builder().bandera(1).username("Ejecutivo").password("ClaveEjecutivo#2026").build());
@@ -260,7 +260,7 @@ class AuthServiceImplTest {
         loginEntity.setSesionActiva(false);
         when(loginRepository.findConUsuarioByUsuarioId(1L)).thenReturn(Optional.of(loginEntity));
 
-        assertThrows(SesionExpiradaException.class, () -> authService.validarSesionToken(1L));
+        assertThrows(SesionExpiradaException.class, () -> authService.validarSesionToken(1L, null));
     }
 
     @Test
@@ -269,7 +269,7 @@ class AuthServiceImplTest {
         loginEntity.setSesionActiva(true);
         when(loginRepository.findConUsuarioByUsuarioId(1L)).thenReturn(Optional.of(loginEntity));
 
-        assertDoesNotThrow(() -> authService.validarSesionToken(1L));
+        assertDoesNotThrow(() -> authService.validarSesionToken(1L, null));
         verify(loginRepository).save(loginEntity);
     }
 }

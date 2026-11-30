@@ -1,8 +1,6 @@
 package com.proyecto.servicios.model.transaccion.request;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.validation.constraints.AssertTrue;
 import com.proyecto.servicios.model.common.RequestEstricto;
 import com.proyecto.servicios.util.PatronesValidacion;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -98,14 +96,6 @@ public class TransaccionRequest extends RequestEstricto {
     @Pattern(regexp = "^[0-9a-fA-F-]{36}$", message = "El desafioCodigo no tiene un formato válido")
     private String desafioCodigo;
 
-    /**
-     * Se exige el dato que corresponde al producto (teléfono en recargas, referencia en pagos de servicios); cuál de
-     * los dos se valida contra el catálogo al armar la transacción.
-     */
-    @JsonIgnore
-    @Schema(hidden = true)
-    @AssertTrue(message = "Indique el teléfono (recargas) o la referencia del recibo (pagos de servicios como luz o agua)")
-    public boolean isTelefonoOReferencia() {
-        return (telefono != null && !telefono.isBlank()) || (referencia != null && !referencia.isBlank());
-    }
+    // El teléfono (recargas) o la referencia (pagos de servicio) se exigen según el producto en
+    // ArmadoPayloadHandler: las tarjetas de regalo y PINes (ej. Spotify) no llevan ninguno de los dos.
 }

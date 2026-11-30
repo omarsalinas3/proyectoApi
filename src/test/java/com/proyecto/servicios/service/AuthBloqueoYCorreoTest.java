@@ -57,7 +57,7 @@ class AuthBloqueoYCorreoTest {
         when(crypto.hashBusqueda(anyString())).thenAnswer(i -> "h:" + i.getArgument(0));
         when(loginRepository.findByUsernameHash("h:ana")).thenReturn(Optional.of(login));
         when(crypto.verifyPassword("Correcta#1", "$2a$hash")).thenReturn(true);
-        when(jwt.generarToken(any())).thenReturn("jwt");
+        when(jwt.generarToken(any(), anyString())).thenReturn("jwt");
     }
 
     private LoginRequest con(String password) {
@@ -118,7 +118,7 @@ class AuthBloqueoYCorreoTest {
         assertEquals("an***@gmail.com", respuesta.getDestinoCodigo());
         assertEquals(300L, respuesta.getCodigoExpiraEnSegundos());
         assertEquals(60L, respuesta.getReenvioDisponibleEnSegundos());
-        verify(jwt, never()).generarToken(any());
+        verify(jwt, never()).generarToken(any(), anyString());
 
         ReflectionTestUtils.setField(servicio, "exigirCorreoVerificado", false);
         assertEquals("jwt", servicio.login(con("Correcta#1")).getToken(), "con la verificación desactivada entra directo");

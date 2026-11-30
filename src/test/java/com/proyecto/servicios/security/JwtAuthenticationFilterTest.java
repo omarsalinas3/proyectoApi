@@ -75,7 +75,7 @@ class JwtAuthenticationFilterTest {
 
         filtrar(peticion("bearer   tok.jwt "));
 
-        verify(authService).validarSesionToken(5L);
+        verify(authService).validarSesionToken(5L, null);
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertSame(ana, auth.getPrincipal());
         assertEquals("ROLE_CLIENTE", auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).findFirst().orElseThrow());
@@ -88,7 +88,8 @@ class JwtAuthenticationFilterTest {
 
         filtrar(peticion("Bearer tok"));
 
-        verify(authService, never()).validarSesionToken(anyLong());
+        verify(authService, never()).validarSesionToken(anyLong(), any());
+        verify(authService).validarSesionEjecutivo(null);
         assertEquals("ROLE_EJECUTIVO", SecurityContextHolder.getContext().getAuthentication()
                 .getAuthorities().iterator().next().getAuthority());
     }
@@ -121,8 +122,8 @@ class JwtAuthenticationFilterTest {
     void sesionInvalida() throws Exception {
         when(jwtService.validarToken("a")).thenReturn(new UsuarioAutenticado(5L, "ana", RolEnum.CLIENTE));
         when(jwtService.validarToken("b")).thenReturn(new UsuarioAutenticado(6L, "beto", RolEnum.CLIENTE));
-        doThrow(new SesionExpiradaException("La sesión fue cerrada")).when(authService).validarSesionToken(5L);
-        doThrow(new CredencialesInvalidasException("El usuario del token ya no existe")).when(authService).validarSesionToken(6L);
+        doThrow(new SesionExpiradaException("La sesión fue cerrada")).when(authService).validarSesionToken(5L, null);
+        doThrow(new CredencialesInvalidasException("El usuario del token ya no existe")).when(authService).validarSesionToken(6L, null);
         MockHttpServletRequest cerrada = peticion("Bearer a");
         MockHttpServletRequest inexistente = peticion("Bearer b");
 
