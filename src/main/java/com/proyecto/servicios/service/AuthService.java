@@ -58,12 +58,21 @@ public interface AuthService {
 
     /**
      * Valida, en cada petición autenticada de un cliente, que su sesión siga activa, que no haya expirado por
-     * inactividad y que el cliente no esté dado de baja. Si es válida, renueva la marca de última actividad.
+     * inactividad, que el cliente no esté dado de baja y que el token sea el de su sesión vigente (sesión única: si
+     * inició sesión en otro dispositivo, el token anterior se rechaza). Si es válida, renueva la última actividad.
      *
      * @param clienteId identificador del cliente contenido en el token.
+     * @param sesionId  identificador de sesión ({@code jti}) del token.
      * @throws com.proyecto.servicios.exception.SesionExpiradaException si la sesión ya no es válida.
      */
-    void validarSesionToken(Long clienteId);
+    void validarSesionToken(Long clienteId, String sesionId);
+
+    /**
+     * Sesión única del ejecutivo: solo el token de su último inicio de sesión es válido.
+     *
+     * @throws com.proyecto.servicios.exception.SesionExpiradaException si el token es de una sesión anterior.
+     */
+    void validarSesionEjecutivo(String sesionId);
 
     /**
      * Envía el código para confirmar el correo de un cliente recién registrado.

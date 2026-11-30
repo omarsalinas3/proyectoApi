@@ -73,15 +73,6 @@ class RamasRestantesTest {
     class Peticiones {
 
         @Test
-        @DisplayName("Transacción: basta el teléfono o la referencia; en blanco no cuentan")
-        void telefonoOReferencia() {
-            assertTrue(TransaccionRequest.builder().telefono("5555555551").build().isTelefonoOReferencia());
-            assertTrue(TransaccionRequest.builder().telefono(" ").referencia("123").build().isTelefonoOReferencia());
-            assertFalse(TransaccionRequest.builder().telefono(" ").referencia(" ").build().isTelefonoOReferencia());
-            assertFalse(TransaccionRequest.builder().build().isTelefonoOReferencia());
-        }
-
-        @Test
         @DisplayName("Layaway: clienteId obligatorio solo para actualizar (2) y eliminar (3)")
         void clienteIdSegunBandera() {
             assertTrue(LayawayClienteRequest.builder().build().isClienteIdPresenteSiSeRequiere());

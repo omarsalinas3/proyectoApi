@@ -62,10 +62,18 @@ public class JwtService {
      * Genera un token firmado para el usuario indicado.
      */
     public String generarToken(UsuarioAutenticado usuario) {
+        return generarToken(usuario, UUID.randomUUID().toString());
+    }
+
+    /**
+     * Genera un token firmado cuyo identificador ({@code jti}) es la sesión indicada: con él se comprueba que sea la
+     * sesión vigente del usuario (sesión única).
+     */
+    public String generarToken(UsuarioAutenticado usuario, String sesionId) {
         Instant ahora = Instant.now();
         var builder = JWT.create()
                 .withIssuer(ISSUER)
-                .withJWTId(UUID.randomUUID().toString())
+                .withJWTId(sesionId)
                 .withSubject(usuario.username())
                 .withClaim(CLAIM_ROL, usuario.rol().name())
                 .withIssuedAt(ahora)
@@ -94,6 +102,11 @@ public class JwtService {
             throw new JWTDecodeException("El token de cliente no contiene el identificador del cliente");
         }
         return new UsuarioAutenticado(clienteId, jwt.getSubject(), rol);
+    }
+
+    /** Sesión ({@code jti}) de un token ya validado con {@link #validarToken(String)}. */
+    public String sesionDe(String token) {
+        return JWT.decode(token).getId();
     }
 
     public long getExpiracionSegundos() {

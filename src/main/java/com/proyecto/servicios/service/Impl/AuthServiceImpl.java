@@ -29,6 +29,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Implementación del servicio de autenticación y gestión de sesiones dinámicas.
@@ -46,6 +47,8 @@ public class AuthServiceImpl implements AuthService {
 
     private static final String MENSAJE_CREDENCIALES_INVALIDAS = "Usuario o credenciales incorrectas";
     private static final String TIPO_TOKEN = "Bearer";
+    static final String MENSAJE_OTRO_DISPOSITIVO =
+            "Tu sesión se abrió en otro dispositivo. Si no fuiste tú, cambia tu contraseña e inicia sesión de nuevo";
 
     private final LoginRepository loginRepository;
     private final UsuarioRepository usuarioRepository;
@@ -67,6 +70,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Value("${seguridad.sesion.default-timeout-seconds:300}")
     private Integer defaultTimeoutSeconds;
+
+    /**
+     * Sesión vigente del ejecutivo (no está en la base de datos). Al reiniciar el servicio queda vacía y se acepta su
+     * token hasta que vuelva a iniciar sesión.
+     */
+    private volatile String sesionEjecutivo;
 
     @Value("${seguridad.ejecutivo.usuario:ejecutivo}")
     private String ejecutivoUsuario;
@@ -175,12 +184,15 @@ public class AuthServiceImpl implements AuthService {
         OffsetDateTime ahora = OffsetDateTime.now(clock);
         int timeout = timeoutDe(loginEntity);
 
+        // Sesión única: una sesión nueva reemplaza a la anterior (el token de otro dispositivo deja de servir)
+        String sesionId = UUID.randomUUID().toString();
         loginEntity.setSesionActiva(true);
+        loginEntity.setSesionId(sesionId);
         loginEntity.setUltimaActividad(ahora);
         loginRepository.save(loginEntity);
 
         Long clienteId = usuario != null ? usuario.getId() : null;
-        String token = jwtService.generarToken(new UsuarioAutenticado(clienteId, rawUsername, RolEnum.CLIENTE));
+        String token = jwtService.generarToken(new UsuarioAutenticado(clienteId, rawUsername, RolEnum.CLIENTE), sesionId);
         log.info("Inicio de sesión exitoso para usuario: {}. Sesión activa = true", rawUsername);
 
         return LoginResponse.builder()
@@ -246,6 +258,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public LoginResponse logout(UsuarioAutenticado usuario) {
         if (usuario.esEjecutivo()) {
+            sesionEjecutivo = null;
             return respuestaEjecutivo(false);
         }
         log.info("Cerrando sesión para usuario: {}", usuario.username());
@@ -256,7 +269,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void validarSesionToken(Long clienteId) {
+    public void validarSesionToken(Long clienteId, String sesionId) {
         LoginEntity loginEntity = loginRepository.findConUsuarioByUsuarioId(clienteId)
                 .orElseThrow(() -> new CredencialesInvalidasException("El usuario del token ya no existe"));
 
@@ -265,6 +278,10 @@ public class AuthServiceImpl implements AuthService {
         }
         if (!Boolean.TRUE.equals(loginEntity.getSesionActiva())) {
             throw new SesionExpiradaException("La sesión fue cerrada o expiró. Inicie sesión nuevamente en POST /api/v1/auth/login");
+        }
+        if (loginEntity.getSesionId() != null && !loginEntity.getSesionId().equals(sesionId)) {
+            log.info("Token de una sesión anterior del cliente {} rechazado: inició sesión en otro dispositivo", clienteId);
+            throw new SesionExpiradaException(MENSAJE_OTRO_DISPOSITIVO);
         }
 
         int limiteSegundos = timeoutDe(loginEntity);
@@ -338,8 +355,18 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    @Override
+    public void validarSesionEjecutivo(String sesionId) {
+        String vigente = sesionEjecutivo;
+        if (vigente != null && !vigente.equals(sesionId)) {
+            log.info("Token de una sesión anterior del ejecutivo rechazado: inició sesión en otro dispositivo");
+            throw new SesionExpiradaException(MENSAJE_OTRO_DISPOSITIVO);
+        }
+    }
+
     private LoginResponse cerrarSesion(LoginEntity loginEntity, String username) {
         loginEntity.setSesionActiva(false);
+        loginEntity.setSesionId(null);
         loginRepository.save(loginEntity);
         log.info("Sesión cerrada exitosamente para usuario: {}", username);
 
@@ -426,7 +453,9 @@ public class AuthServiceImpl implements AuthService {
             log.warn("Contraseña incorrecta para el usuario ejecutivo");
             throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES_INVALIDAS);
         }
-        String token = jwtService.generarToken(new UsuarioAutenticado(null, ejecutivoUsuario, RolEnum.EJECUTIVO));
+        String sesionId = UUID.randomUUID().toString();
+        sesionEjecutivo = sesionId;
+        String token = jwtService.generarToken(new UsuarioAutenticado(null, ejecutivoUsuario, RolEnum.EJECUTIVO), sesionId);
         log.info("Inicio de sesión exitoso para el ejecutivo: {}", ejecutivoUsuario);
 
         LoginResponse response = respuestaEjecutivo(true);

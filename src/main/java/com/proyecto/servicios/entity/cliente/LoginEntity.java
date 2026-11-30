@@ -109,4 +109,11 @@ public class LoginEntity implements Serializable {
     /** Hasta cuándo está bloqueado el inicio de sesión por intentos fallidos ({@code null} = sin bloqueo). */
     @Column(name = "bloqueado_hasta")
     private OffsetDateTime bloqueadoHasta;
+
+    /**
+     * Sesión vigente (el identificador del último token emitido). Al iniciar sesión en otro dispositivo cambia y el
+     * token anterior deja de ser aceptado: un cliente solo tiene una sesión abierta a la vez.
+     */
+    @Column(name = "sesion_id", length = 36)
+    private String sesionId;
 }

@@ -58,8 +58,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void autenticar(String token, HttpServletRequest request) {
         try {
             UsuarioAutenticado usuario = jwtService.validarToken(token);
-            if (!usuario.esEjecutivo()) {
-                authService.validarSesionToken(usuario.clienteId());
+            String sesionId = jwtService.sesionDe(token);
+            // Sesión única: un token de una sesión anterior (abierta en otro dispositivo) ya no se acepta
+            if (usuario.esEjecutivo()) {
+                authService.validarSesionEjecutivo(sesionId);
+            } else {
+                authService.validarSesionToken(usuario.clienteId(), sesionId);
             }
             var authentication = new UsernamePasswordAuthenticationToken(
                     usuario, null, List.of(new SimpleGrantedAuthority(usuario.rol().authority())));

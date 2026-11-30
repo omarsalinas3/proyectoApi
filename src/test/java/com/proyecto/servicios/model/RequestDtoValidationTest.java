@@ -142,11 +142,12 @@ class RequestDtoValidationTest {
     }
 
     @Test
-    @DisplayName("Transacción: exige teléfono (recarga) o referencia (pago de servicio)")
-    void transaccionTelefonoOReferencia() {
+    @DisplayName("Transacción sin teléfono ni referencia (tarjeta de regalo o PIN): la petición es válida; el dato que "
+            + "corresponde se exige según el producto al armar el pago")
+    void transaccionSinTelefonoNiReferencia() {
         Map<String, String> errores = errores(com.proyecto.servicios.model.transaccion.request.TransaccionRequest.builder()
                 .numCuenta("4152000000000001").idServicio(76).idProducto(205L).monto(java.math.BigDecimal.TEN)
                 .codigo2fa("123456").build());
-        assertTrue(errores.get("telefonoOReferencia").contains("luz o agua"), errores.toString());
+        assertTrue(errores.isEmpty(), errores.toString());
     }
 }
