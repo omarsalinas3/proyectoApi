@@ -35,6 +35,7 @@ import com.proyecto.servicios.security.UsuarioAutenticado;
 import com.proyecto.servicios.service.AuthService;
 import com.proyecto.servicios.service.ClienteService;
 import com.proyecto.servicios.service.CodigoVerificacionService;
+import com.proyecto.servicios.service.DisponibilidadRegistroService;
 import com.proyecto.servicios.service.DosFactoresService;
 import com.proyecto.servicios.service.TicketService;
 import com.proyecto.servicios.service.TransaccionService;
@@ -258,7 +259,7 @@ class RegistroPagoYCatalogosTest {
         @DisplayName("Catálogos: ocupaciones, tabulador de ingresos y código postal")
         void catalogos() {
             CatalogoCodigosPostales cp = mock(CatalogoCodigosPostales.class);
-            CatalogoController controller = new CatalogoController(cp);
+            CatalogoController controller = new CatalogoController(cp, mock(DisponibilidadRegistroService.class));
             CatalogoRegistroResponse catalogos = controller.registro().getBody().getDatos();
             assertTrue(catalogos.ocupaciones().contains(CatalogoOcupaciones.OTRA));
             assertEquals(RangoIngresoEnum.values().length, catalogos.rangosIngreso().size());

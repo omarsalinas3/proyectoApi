@@ -4,7 +4,10 @@ import com.proyecto.servicios.enums.RangoIngresoEnum;
 import com.proyecto.servicios.exception.ValidacionNegocioException;
 import com.proyecto.servicios.model.catalogo.CatalogoRegistroResponse;
 import com.proyecto.servicios.model.catalogo.CodigoPostalRequest;
+import com.proyecto.servicios.model.catalogo.DisponibilidadRequest;
+import com.proyecto.servicios.model.catalogo.DisponibilidadResponse;
 import com.proyecto.servicios.model.common.RespuestaApi;
+import com.proyecto.servicios.service.DisponibilidadRegistroService;
 import com.proyecto.servicios.util.CatalogoCodigosPostales;
 import com.proyecto.servicios.util.CatalogoOcupaciones;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,6 +44,7 @@ public class CatalogoController {
     private static final CacheControl UN_DIA = CacheControl.maxAge(Duration.ofDays(1)).cachePublic();
 
     private final CatalogoCodigosPostales codigosPostales;
+    private final DisponibilidadRegistroService disponibilidad;
 
     @Operation(summary = "Catálogos del formulario de registro",
             description = "Ocupaciones (la opción «Otra» permite escribirla) y el tabulador de ingreso mensual. Al "
@@ -71,5 +75,17 @@ public class CatalogoController {
                 .orElseThrow(() -> new ValidacionNegocioException("No encontramos el código postal " + codigoPostal
                         + "; revisa que esté bien escrito o captura tu municipio y colonia a mano"));
         return ResponseEntity.ok(RespuestaApi.exito("Código postal encontrado", datos));
+    }
+
+    @Operation(summary = "Revisar si el correo o el usuario ya están registrados",
+            description = "Lo usa el formulario de registro para avisar en el momento que el correo o el usuario ya "
+                    + "están en uso, sin esperar a enviar el registro. Solo responde disponible o no disponible.")
+    @ApiResponse(responseCode = "200", description = "Disponibilidad de cada dato consultado")
+    @ApiResponse(responseCode = "400", description = "Formato inválido o sin datos que revisar",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RespuestaApi.class)))
+    @PostMapping(value = "/disponibilidad", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespuestaApi<DisponibilidadResponse>> disponibilidad(@Valid @RequestBody DisponibilidadRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(RespuestaApi.exito("Disponibilidad consultada", disponibilidad.consultar(request)));
     }
 }
