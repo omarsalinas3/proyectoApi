@@ -77,6 +77,7 @@ public class SecurityConfig {
                         // Catálogos del formulario de registro (ocupaciones, tabulador de ingresos y códigos postales)
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalogos/registro").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/catalogos/codigos-postales").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/catalogos/disponibilidad").permitAll()
                         .requestMatchers("/personas", "/personasActualiza", "/personasElimina").hasRole(ejecutivo)
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, authService),
