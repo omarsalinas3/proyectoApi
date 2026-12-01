@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service;
 
+import com.proyecto.servicios.correo.DetalleTicketCorreo;
 import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialResponse;
 import com.proyecto.servicios.security.UsuarioAutenticado;
 
@@ -24,4 +25,7 @@ public interface TicketService {
 
     /** Arma el PDF con el detalle del pago y el nombre del titular. */
     byte[] pdf(TransaccionHistorialResponse pago, String titular);
+
+    /** Datos del ticket ya formateados para el correo (los mismos que el PDF). */
+    DetalleTicketCorreo detalleCorreo(TransaccionHistorialResponse pago);
 }
