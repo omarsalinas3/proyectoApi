@@ -104,8 +104,9 @@ class GmailEnvioCorreoTest {
     void conAdjunto() throws Exception {
         byte[] pdf = "%PDF-1.4 prueba".getBytes(StandardCharsets.US_ASCII);
         MimeMessage correo = new MimeMessage(Session.getInstance(new Properties()),
-                new ByteArrayInputStream(gmail.mime(PlantillasCorreo.ticketDePago("ana@correo.com", "Ana", "CFE", "$10.00",
-                        "123", "TXABC", null, pdf))));
+                new ByteArrayInputStream(gmail.mime(PlantillasCorreo.ticketDePago("ana@correo.com", "Ana",
+                        new DetalleTicketCorreo("CFE", "CFE", "$10.00", "hoy", "Referencia", "123", "123", "TXABC",
+                                "Código GP-01", "•••• 1", "Pago aplicado", null), pdf))));
 
         Multipart mixto = (Multipart) correo.getContent();
         assertTrue(correo.isMimeType("multipart/mixed"));

@@ -111,6 +111,10 @@ public class RegistroTransaccion {
         liberarRetencion(tx);
         tx.setEstatus(EstatusTransaccionEnum.RECHAZADA);
         aplicarRespuesta(tx, resultado, respuestaXml);
+        // En un rechazo GestoPago responde NUM_AUTORIZACION = -1 (no autorizada): se conserva para el ticket
+        if (resultado != null && resultado.getNumAutorizacion() != null && !resultado.getNumAutorizacion().isBlank()) {
+            tx.setNumAutorizacion(recortar(resultado.getNumAutorizacion().trim(), 60));
+        }
         log.warn("Transacción {} RECHAZADA por GestoPago (código {}); monto liberado", tx.getUpc(), tx.getCodigoRespuesta());
         // El comprobante del rechazo (con el motivo y la leyenda de aclaraciones) también llega al correo
         eventos.publishEvent(new PagoFinalizadoEvent(tx.getId()));

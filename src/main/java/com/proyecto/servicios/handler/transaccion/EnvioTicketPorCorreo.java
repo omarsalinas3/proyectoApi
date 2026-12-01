@@ -1,5 +1,6 @@
 package com.proyecto.servicios.handler.transaccion;
 
+import com.proyecto.servicios.correo.DetalleTicketCorreo;
 import com.proyecto.servicios.correo.EnvioCorreo;
 import com.proyecto.servicios.correo.PlantillasCorreo;
 import com.proyecto.servicios.correo.RegistroEnvioCorreo;
@@ -64,16 +65,10 @@ public class EnvioTicketPorCorreo {
         UsuarioAutenticado titular = new UsuarioAutenticado(usuario.getId(), usuario.getCorreo(), RolEnum.CLIENTE);
         TransaccionHistorialResponse pago = ticketService.operacionConTicket(tx.getUpc(), titular);
         byte[] pdf = ticketService.pdf(pago, FormatoTicket.nombreCompleto(usuario));
-        String concepto = pago.getServicio() != null ? pago.getServicio() : "tu servicio";
-        if (pago.getEstatus() == EstatusTransaccionEnum.RECHAZADA) {
-            String codigo = pago.getCodigoProveedor() != null ? pago.getCodigoProveedor() : FormatoTicket.SIN_DATO;
-            envioCorreo.enviar(PlantillasCorreo.ticketDeRechazo(usuario.getCorreo(), usuario.getNombre(), concepto,
-                    FormatoTicket.moneda(pago.getMonto()), codigo, pago.getMensajeProveedor(), pago.getUpc(), pago.getLeyenda(), pdf));
-        } else {
-            String folio = pago.getFolio() != null ? pago.getFolio() : FormatoTicket.SIN_DATO;
-            envioCorreo.enviar(PlantillasCorreo.ticketDePago(usuario.getCorreo(), usuario.getNombre(), concepto,
-                    FormatoTicket.moneda(pago.getMonto()), folio, pago.getUpc(), pago.getLeyenda(), pdf));
-        }
+        DetalleTicketCorreo detalle = ticketService.detalleCorreo(pago);
+        envioCorreo.enviar(pago.getEstatus() == EstatusTransaccionEnum.RECHAZADA
+                ? PlantillasCorreo.ticketDeRechazo(usuario.getCorreo(), usuario.getNombre(), detalle, pdf)
+                : PlantillasCorreo.ticketDePago(usuario.getCorreo(), usuario.getNombre(), detalle, pdf));
         log.info("Ticket de {} enviado a {}", tx.getUpc(), RegistroEnvioCorreo.enmascarar(usuario.getCorreo()));
     }
 }

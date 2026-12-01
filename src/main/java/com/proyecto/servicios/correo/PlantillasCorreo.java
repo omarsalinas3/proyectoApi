@@ -125,77 +125,70 @@ public final class PlantillasCorreo {
         return new MensajeCorreo(para, nombre, "Código para autorizar tu pago: " + codigo, html, texto, List.of());
     }
 
-    /** Comprobante de un pago exitoso con el ticket en PDF adjunto. */
-    public static MensajeCorreo ticketDePago(String para, String nombre, String concepto, String monto, String folio,
-                                             String upc, String leyenda, byte[] pdf) {
-        String saludo = saludo(nombre);
-        String cuerpo = "<h2 style=\"margin:0 0 12px 0;color:#047857;font-size:21px\">¡Pago aplicado con éxito!</h2>"
-                + "<p style=\"margin:0 0 12px 0\">" + HtmlUtils.htmlEscape(saludo) + "</p>"
-                + "<p style=\"margin:0 0 14px 0\">Tu pago de <strong>" + HtmlUtils.htmlEscape(concepto)
-                + "</strong> por <strong>" + HtmlUtils.htmlEscape(monto) + "</strong> se procesó correctamente.</p>"
-                + "<div style=\"" + ESTILO_RESUMEN + "\">"
-                + "<div style=\"margin-bottom:8px\"><span style=\"color:#64748b\">Concepto:</span> "
-                + "<strong>" + HtmlUtils.htmlEscape(concepto) + "</strong></div>"
-                + "<div style=\"margin-bottom:8px\"><span style=\"color:#64748b\">Monto pagado:</span> "
-                + "<strong style=\"color:#047857\">" + HtmlUtils.htmlEscape(monto) + "</strong></div>"
-                + "<div style=\"margin-bottom:8px\"><span style=\"color:#64748b\">Folio de autorización:</span> "
-                + "<strong>" + HtmlUtils.htmlEscape(folio) + "</strong></div>"
-                + "<div><span style=\"color:#64748b\">Folio de operación (UPC):</span> "
-                + "<code>" + HtmlUtils.htmlEscape(upc) + "</code></div>"
+    /** Ticket de un pago exitoso: detalle de la operación, información del producto y el PDF adjunto. */
+    public static MensajeCorreo ticketDePago(String para, String nombre, DetalleTicketCorreo d, byte[] pdf) {
+        return ticket(para, nombre, false, d, pdf);
+    }
+
+    /** Ticket de un pago rechazado: motivo, número de autorización (-1), información del producto y el PDF adjunto. */
+    public static MensajeCorreo ticketDeRechazo(String para, String nombre, DetalleTicketCorreo d, byte[] pdf) {
+        return ticket(para, nombre, true, d, pdf);
+    }
+
+    private static MensajeCorreo ticket(String para, String nombre, boolean rechazada, DetalleTicketCorreo d, byte[] pdf) {
+        String saludoTicket = (nombre == null || nombre.isBlank() ? "Hola" : "Hola " + nombre.trim())
+                + ", este es el ticket de tu operación.";
+        String color = rechazada ? "#b91c1c" : "#047857";
+        String fondo = rechazada ? "#fef2f2" : "#ecfdf5";
+        String estatus = rechazada ? "Pago rechazado" : "Pago exitoso";
+        StringBuilder filas = new StringBuilder();
+        filaTicket(filas, "Servicio", d.servicio());
+        filaTicket(filas, "Producto", d.producto());
+        filaTicket(filas, "Fecha", d.fecha());
+        filaTicket(filas, d.etiquetaDestino(), d.destino());
+        filaTicket(filas, "Número de autorización", d.numeroAutorizacion());
+        filaTicket(filas, "Identificador (UPC)", d.upc());
+        filaTicket(filas, "Código de respuesta", d.codigo());
+        filaTicket(filas, "Cuenta de cargo", d.cuenta());
+
+        String cuerpo = "<p style=\"margin:0 0 16px 0\">" + HtmlUtils.htmlEscape(saludoTicket) + "</p>"
+                + "<div style=\"background-color:" + fondo + ";border-radius:14px;padding:18px;margin:0 0 18px 0;text-align:center\">"
+                + "<div style=\"color:" + color + ";font-weight:800;font-size:15px\">" + (rechazada ? "&#10005; " : "&#10003; ")
+                + estatus + "</div>"
+                + "<div style=\"font-size:30px;font-weight:800;color:#0f172a;margin:4px 0 8px 0\">" + HtmlUtils.htmlEscape(d.monto())
                 + "</div>"
-                + bloqueLeyenda(leyenda)
-                + "<p style=\"margin:0;font-size:14px;color:#334155\">Adjuntamos tu comprobante oficial en formato "
-                + "<strong>PDF</strong>. También puedes consultarlo y descargarlo en cualquier momento desde la sección "
-                + "<em>Historial</em> de la app.</p>";
-        String html = envolver("Comprobante de operación aplicada", "#047857", "Pago exitoso", cuerpo);
-        String texto = saludo + "\n\nTu pago de " + concepto + " por " + monto + " se aplicó correctamente.\nFolio: "
-                + folio + "\nOperación: " + upc + textoLeyenda(leyenda) + "\nAdjuntamos tu ticket en PDF.";
-        return new MensajeCorreo(para, nombre, "Ticket de tu pago " + upc, html, texto,
-                List.of(new MensajeCorreo.Adjunto("ticket-" + upc + ".pdf", pdf)));
-    }
-
-    /** Comprobante de un pago rechazado por el proveedor, con el motivo y el ticket en PDF adjunto. */
-    public static MensajeCorreo ticketDeRechazo(String para, String nombre, String concepto, String monto, String codigo,
-                                                String motivo, String upc, String leyenda, byte[] pdf) {
-        String saludo = saludo(nombre);
-        String cuerpo = "<h2 style=\"margin:0 0 12px 0;color:#b91c1c;font-size:21px\">Operación rechazada</h2>"
-                + "<p style=\"margin:0 0 12px 0\">" + HtmlUtils.htmlEscape(saludo) + "</p>"
-                + "<p style=\"margin:0 0 14px 0\">Tu intento de pago de <strong>" + HtmlUtils.htmlEscape(concepto)
-                + "</strong> por <strong>" + HtmlUtils.htmlEscape(monto)
-                + "</strong> fue rechazado por el proveedor del servicio. <strong>No se realizó ningún cargo</strong> "
-                + "a tu cuenta de Banco Fiera.</p>"
-                + "<div style=\"background-color:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px 18px;margin:20px 0;font-size:14px\">"
-                + "<div style=\"margin-bottom:6px\"><span style=\"color:#7f1d1d\">Folio de operación (UPC):</span> "
-                + "<strong>" + HtmlUtils.htmlEscape(upc) + "</strong></div>"
-                + "<div><span style=\"color:#7f1d1d\">Código de respuesta del proveedor:</span> "
-                + "<strong>" + HtmlUtils.htmlEscape(codigo) + "</strong></div>"
-                + (motivo == null || motivo.isBlank() ? "" : "<div style=\"margin-top:6px\"><span style=\"color:#7f1d1d\">Motivo:</span> "
-                        + "<strong>" + HtmlUtils.htmlEscape(motivo) + "</strong></div>")
+                + "<div style=\"font-size:13px;color:#334155\">" + HtmlUtils.htmlEscape(d.explicacion()) + "</div>"
                 + "</div>"
-                + bloqueLeyenda(leyenda)
-                + "<p style=\"margin:0;font-size:14px;color:#334155\">Adjuntamos el comprobante en PDF con el detalle "
-                + "del rechazo y los datos de contacto para aclaraciones.</p>";
-        String html = envolver("Aviso de operación no aplicada", "#b91c1c", "Rechazada", cuerpo);
-        String texto = saludo + "\n\nTu pago de " + concepto + " por " + monto + " fue rechazado y no se hizo ningún cargo."
-                + "\nOperación: " + upc + "\nCódigo de respuesta: " + codigo
-                + (motivo == null || motivo.isBlank() ? "" : "\nMotivo: " + motivo) + textoLeyenda(leyenda)
-                + "\nAdjuntamos el comprobante en PDF.";
-        return new MensajeCorreo(para, nombre, "Operación rechazada " + upc, html, texto,
-                List.of(new MensajeCorreo.Adjunto("ticket-" + upc + ".pdf", pdf)));
+                + "<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"font-size:14px;"
+                + "border-collapse:collapse;margin:0 0 18px 0\">" + filas + "</table>"
+                + (d.leyenda() == null || d.leyenda().isBlank() ? ""
+                        : "<div style=\"background-color:#fbf3dc;border:1px solid #ecd9a4;border-radius:12px;padding:14px 16px;"
+                        + "margin:0 0 18px 0;font-size:13px;color:#5b4a14\"><strong style=\"display:block;margin-bottom:4px\">"
+                        + "Información del producto</strong>" + HtmlUtils.htmlEscape(d.leyenda().trim()) + "</div>")
+                + "<p style=\"margin:0 0 8px 0;font-size:13px;font-weight:700\">Si no reconoces esta operación, cambia tu "
+                + "contraseña y contáctanos.</p>"
+                + "<p style=\"margin:0;font-size:12px;color:#64748b\">Adjuntamos el comprobante en PDF. Este es un mensaje "
+                + "automático de Banco Fiera. No respondas a este correo.</p>";
+        String html = envolver("Comprobante de operación", color, rechazada ? "Rechazado" : "Exitoso", cuerpo);
+
+        String texto = saludoTicket + "\n\n" + estatus + "\n" + d.monto() + "\n" + d.explicacion() + "\n\n"
+                + "Servicio: " + d.servicio() + "\nProducto: " + d.producto() + "\nFecha: " + d.fecha() + "\n"
+                + d.etiquetaDestino() + ": " + d.destino() + "\nNúmero de autorización: " + d.numeroAutorizacion()
+                + "\nIdentificador (UPC): " + d.upc() + "\nCódigo de respuesta: " + d.codigo() + "\nCuenta de cargo: " + d.cuenta()
+                + (d.leyenda() == null || d.leyenda().isBlank() ? "" : "\n\nInformación del producto\n" + d.leyenda().trim())
+                + "\n\nSi no reconoces esta operación, cambia tu contraseña y contáctanos."
+                + "\n\nEste es un mensaje automático de Banco Fiera. No respondas a este correo.";
+        String asunto = (rechazada ? "Operación rechazada " : "Ticket de tu pago ") + d.upc();
+        return new MensajeCorreo(para, nombre, asunto, html, texto,
+                List.of(new MensajeCorreo.Adjunto("ticket-" + d.upc() + ".pdf", pdf)));
     }
 
-    /** Recuadro con la leyenda del producto (indicaciones y condiciones del servicio), si la tiene. */
-    private static String bloqueLeyenda(String leyenda) {
-        if (leyenda == null || leyenda.isBlank()) {
-            return "";
-        }
-        return "<div style=\"background-color:#fbf3dc;border:1px solid #ecd9a4;border-radius:12px;padding:14px 16px;"
-                + "margin:0 0 18px 0;font-size:13px;color:#5b4a14\"><strong style=\"display:block;margin-bottom:4px\">"
-                + "Leyenda del producto</strong>" + HtmlUtils.htmlEscape(leyenda.trim()) + "</div>";
-    }
-
-    private static String textoLeyenda(String leyenda) {
-        return leyenda == null || leyenda.isBlank() ? "" : "\n\nLeyenda del producto: " + leyenda.trim();
+    private static void filaTicket(StringBuilder filas, String etiqueta, String valor) {
+        filas.append("<tr><td style=\"padding:9px 0;border-bottom:1px solid #e2e8f0;color:#64748b\">")
+                .append(HtmlUtils.htmlEscape(etiqueta == null ? "" : etiqueta))
+                .append("</td><td align=\"right\" style=\"padding:9px 0;border-bottom:1px solid #e2e8f0;font-weight:700\">")
+                .append(HtmlUtils.htmlEscape(valor == null || valor.isBlank() ? "—" : valor))
+                .append("</td></tr>");
     }
 
     private static String saludo(String nombre) {

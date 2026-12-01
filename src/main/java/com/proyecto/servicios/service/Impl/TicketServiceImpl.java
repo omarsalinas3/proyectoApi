@@ -11,6 +11,7 @@ import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import com.proyecto.servicios.correo.DetalleTicketCorreo;
 import com.proyecto.servicios.enums.EstatusTransaccionEnum;
 import com.proyecto.servicios.exception.ValidacionNegocioException;
 import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialResponse;
@@ -102,7 +103,7 @@ public class TicketServiceImpl implements TicketService {
     public byte[] pdf(TransaccionHistorialResponse pago, String titular) {
         boolean rechazada = pago.getEstatus() == EstatusTransaccionEnum.RECHAZADA;
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
-        Document documento = new Document(new Rectangle(300, 600), 24, 24, 28, 24);
+        Document documento = new Document(new Rectangle(300, 640), 24, 24, 28, 24);
         try {
             PdfWriter.getInstance(documento, salida);
             documento.addTitle("Ticket " + pago.getUpc());
@@ -110,67 +111,64 @@ public class TicketServiceImpl implements TicketService {
             documento.open();
 
             documento.add(centrado("Banco Fiera", new Font(Font.HELVETICA, 16, Font.BOLD, COLOR_PRIMARIO)));
-            documento.add(centrado(rechazada ? "Comprobante de operación" : "Comprobante de pago",
-                    new Font(Font.HELVETICA, 10, Font.NORMAL, COLOR_TENUE)));
+            documento.add(centrado("Comprobante de operación", new Font(Font.HELVETICA, 10, Font.NORMAL, COLOR_TENUE)));
             if (simulado) {
                 documento.add(centrado("OPERACIÓN SIMULADA — SIN VALIDEZ FISCAL NI COMERCIAL",
                         new Font(Font.HELVETICA, 8, Font.BOLD, new Color(180, 83, 9))));
             }
             documento.add(new Paragraph(" "));
-            documento.add(centrado(concepto(pago), new Font(Font.HELVETICA, 11, Font.BOLD)));
-            documento.add(centrado(FormatoTicket.moneda(pago.getMonto()), new Font(Font.HELVETICA, 22, Font.BOLD)));
             documento.add(rechazada
-                    ? centrado("OPERACIÓN RECHAZADA", new Font(Font.HELVETICA, 9, Font.BOLD, COLOR_RECHAZO))
-                    : centrado("PAGO EXITOSO", new Font(Font.HELVETICA, 9, Font.BOLD, new Color(21, 128, 61))));
+                    ? centrado("PAGO RECHAZADO", new Font(Font.HELVETICA, 10, Font.BOLD, COLOR_RECHAZO))
+                    : centrado("PAGO EXITOSO", new Font(Font.HELVETICA, 10, Font.BOLD, new Color(21, 128, 61))));
+            documento.add(centrado(FormatoTicket.moneda(pago.getMonto()), new Font(Font.HELVETICA, 22, Font.BOLD)));
+            documento.add(centrado(concepto(pago), new Font(Font.HELVETICA, 10, Font.BOLD, COLOR_TENUE)));
+            Paragraph explicacion = new Paragraph(new Chunk(explicacion(pago),
+                    new Font(Font.HELVETICA, 8, Font.NORMAL, rechazada ? COLOR_RECHAZO : COLOR_TENUE)));
+            explicacion.setAlignment(Element.ALIGN_CENTER);
+            explicacion.setSpacingBefore(6);
+            documento.add(explicacion);
             documento.add(new Paragraph(" "));
 
-            PdfPTable tabla = new PdfPTable(new float[]{40, 60});
+            PdfPTable tabla = new PdfPTable(new float[]{42, 58});
             tabla.setWidthPercentage(100);
             fila(tabla, "Servicio", texto(pago.getServicio()));
             fila(tabla, "Producto", texto(pago.getProducto()));
+            fila(tabla, "Fecha", fecha(pago.getFechaActualizacion() != null ? pago.getFechaActualizacion() : pago.getFecha()));
             if (pago.getReferencia() != null) {
                 fila(tabla, "Referencia", pago.getReferencia());
             } else {
                 fila(tabla, "Teléfono", texto(pago.getTelefono()));
             }
-            fila(tabla, "Monto", FormatoTicket.moneda(pago.getMonto()));
-            fila(tabla, "Fecha", fecha(pago.getFechaActualizacion() != null ? pago.getFechaActualizacion() : pago.getFecha()));
-            fila(tabla, "Operación (UPC)", pago.getUpc());
-            if (rechazada) {
-                fila(tabla, "Estatus", "Rechazada");
-                fila(tabla, "Código GestoPago", texto(pago.getCodigoProveedor()));
-                fila(tabla, "Motivo", texto(pago.getMensajeProveedor()));
-                fila(tabla, "Cargo a la cuenta", "Ninguno (monto liberado)");
-            } else {
+            fila(tabla, "Número de autorización", numeroAutorizacion(pago));
+            fila(tabla, "Identificador (UPC)", pago.getUpc());
+            fila(tabla, "Código de respuesta", codigoGp(pago.getCodigoProveedor()));
+            if (!rechazada) {
                 fila(tabla, "Comisión", FormatoTicket.moneda(pago.getComision() != null ? pago.getComision() : BigDecimal.ZERO));
-                fila(tabla, "Folio de autorización", texto(pago.getFolio()));
                 fila(tabla, "ID de transacción", pago.getIdTransaccionProveedor() != null
                         ? String.valueOf(pago.getIdTransaccionProveedor()) : SIN_DATO);
-                fila(tabla, "Código GestoPago", texto(pago.getCodigoProveedor()));
             }
-            fila(tabla, "Cuenta", FormatoTicket.cuentaEnmascarada(pago.getNumCuenta()));
+            fila(tabla, "Cuenta de cargo", FormatoTicket.cuentaEnmascarada(pago.getNumCuenta()));
             fila(tabla, "Titular", texto(titular));
             documento.add(tabla);
 
             if (pago.getLeyenda() != null && !pago.getLeyenda().isBlank()) {
-                documento.add(new Paragraph(" "));
-                Paragraph titulo = new Paragraph(new Chunk("Leyenda del producto", new Font(Font.HELVETICA, 8, Font.BOLD, COLOR_PRIMARIO)));
+                Paragraph titulo = new Paragraph(new Chunk("Información del producto",
+                        new Font(Font.HELVETICA, 9, Font.BOLD, COLOR_PRIMARIO)));
+                titulo.setSpacingBefore(12);
                 documento.add(titulo);
                 Paragraph texto = new Paragraph(new Chunk(pago.getLeyenda().trim(), new Font(Font.HELVETICA, 8, Font.NORMAL)));
                 texto.setAlignment(Element.ALIGN_JUSTIFIED);
                 documento.add(texto);
             }
 
-            documento.add(new Paragraph(" "));
-            Font leyenda = new Font(Font.HELVETICA, 7, Font.ITALIC, COLOR_TENUE);
-            if (rechazada) {
-                documento.add(centrado("El pago no se realizó y no se hizo ningún cargo a tu cuenta. Si tienes dudas o se "
-                        + "reflejó un cargo, comunícate a Aclaraciones al " + telefonoAclaraciones + " (" + horarioAclaraciones
-                        + ") e indica la operación (UPC), la fecha y el código de respuesta.", leyenda));
-            } else {
-                documento.add(centrado("Conserve este comprobante. Para aclaraciones llame al " + telefonoAclaraciones + " ("
-                        + horarioAclaraciones + ") e indique la operación (UPC) y el folio de autorización.", leyenda));
-            }
+            Font pie = new Font(Font.HELVETICA, 7, Font.ITALIC, COLOR_TENUE);
+            Paragraph seguridad = new Paragraph(new Chunk("Si no reconoces esta operación, cambia tu contraseña y contáctanos.",
+                    new Font(Font.HELVETICA, 8, Font.BOLD)));
+            seguridad.setSpacingBefore(12);
+            seguridad.setAlignment(Element.ALIGN_CENTER);
+            documento.add(seguridad);
+            documento.add(centrado("Aclaraciones Banco Fiera: " + telefonoAclaraciones + " (" + horarioAclaraciones
+                    + "). Ten a la mano el identificador (UPC), la fecha y el código de respuesta.", pie));
         } catch (DocumentException e) {
             throw new IllegalStateException("No fue posible generar el ticket del pago " + pago.getUpc(), e);
         } finally {
@@ -179,6 +177,42 @@ public class TicketServiceImpl implements TicketService {
             }
         }
         return salida.toByteArray();
+    }
+
+    @Override
+    public DetalleTicketCorreo detalleCorreo(TransaccionHistorialResponse pago) {
+        boolean servicio = pago.getReferencia() != null;
+        return new DetalleTicketCorreo(texto(pago.getServicio()), texto(pago.getProducto()), FormatoTicket.moneda(pago.getMonto()),
+                fecha(pago.getFechaActualizacion() != null ? pago.getFechaActualizacion() : pago.getFecha()),
+                servicio ? "Referencia" : "Teléfono", texto(servicio ? pago.getReferencia() : pago.getTelefono()),
+                numeroAutorizacion(pago), pago.getUpc(), codigoGp(pago.getCodigoProveedor()),
+                FormatoTicket.cuentaEnmascarada(pago.getNumCuenta()), explicacion(pago), pago.getLeyenda());
+    }
+
+    /** Explicación para el cliente bajo el importe (en un rechazo: el motivo, el código y que no hubo cargo). */
+    public static String explicacion(TransaccionHistorialResponse pago) {
+        if (pago.getEstatus() != EstatusTransaccionEnum.RECHAZADA) {
+            return "El pago se aplicó correctamente y se cargó a tu cuenta. Conserva este comprobante.";
+        }
+        String motivo = pago.getMensajeProveedor() == null || pago.getMensajeProveedor().isBlank()
+                ? "" : " Motivo: " + pago.getMensajeProveedor().trim().replaceAll("[.\\s]+$", "") + ".";
+        return "GestoPago, el proveedor del servicio, rechazó la operación." + motivo
+                + " Verifica el teléfono, la referencia o el monto e intenta de nuevo más tarde. No se realizó ningún cargo; "
+                + "el importe se devolvió a tu cuenta. (Código " + codigoGp(pago.getCodigoProveedor()) + ")";
+    }
+
+    /** En un rechazo GestoPago responde -1 (no autorizada); si no llegó el dato se muestra igual. */
+    public static String numeroAutorizacion(TransaccionHistorialResponse pago) {
+        String folio = pago.getFolio();
+        if (folio != null && !folio.isBlank()) {
+            return folio;
+        }
+        return pago.getEstatus() == EstatusTransaccionEnum.RECHAZADA ? "-1" : SIN_DATO;
+    }
+
+    /** Código de respuesta de GestoPago con prefijo, ej. «GP-55». */
+    public static String codigoGp(String codigo) {
+        return codigo == null || codigo.isBlank() ? SIN_DATO : "GP-" + codigo.trim();
     }
 
     private static Paragraph centrado(String texto, Font fuente) {

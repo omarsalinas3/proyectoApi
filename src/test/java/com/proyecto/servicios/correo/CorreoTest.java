@@ -115,35 +115,39 @@ class CorreoTest {
             assertTrue(PlantillasCorreo.codigoRegistro("a@b.com", null, "1", 5).texto().startsWith("Hola:"));
         }
 
+        private DetalleTicketCorreo detalle(String servicio, String numAut, String codigo, String leyenda) {
+            return new DetalleTicketCorreo(servicio, servicio + " $50", "$50.00", "30/11/2026 23:37:00", "Teléfono", "5560616987",
+                    numAut, "TXABC", codigo, "•••• 2328", "Explicación del resultado", leyenda);
+        }
+
         @Test
-        @DisplayName("Ticket: lleva concepto, monto, folio y el PDF adjunto")
+        @DisplayName("Ticket exitoso: saludo, datos de la operación, información del producto y el PDF adjunto")
         void ticket() {
             byte[] pdf = {1, 2, 3};
-            MensajeCorreo m = PlantillasCorreo.ticketDePago("ana@correo.com", "Ana", "CFE & Luz", "$345.50", "100024988", "TXABC",
-                    "Paga antes de la <fecha> límite", pdf);
-            assertTrue(m.html().contains("Leyenda del producto") && m.html().contains("Paga antes de la &lt;fecha&gt; l&iacute;mite"));
-            assertTrue(m.texto().contains("Leyenda del producto: Paga antes de la <fecha> límite"));
-            assertFalse(PlantillasCorreo.ticketDePago("a@b.com", "Ana", "CFE", "$1.00", "1", "TX", null, pdf).html()
-                    .contains("Leyenda del producto"));
+            MensajeCorreo m = PlantillasCorreo.ticketDePago("ana@correo.com", "Ana",
+                    detalle("CFE & Luz", "100024988", "Código GP-01", "Paga antes de la <fecha> limite"), pdf);
 
             assertEquals("Ticket de tu pago TXABC", m.asunto());
-            assertTrue(m.html().contains("CFE &amp; Luz"));
-            assertTrue(m.texto().contains("$345.50") && m.texto().contains("100024988"));
+            assertTrue(m.texto().startsWith("Hola Ana, este es el ticket de tu operación."));
+            assertTrue(m.html().contains("CFE &amp; Luz") && m.html().contains("Pago exitoso"));
+            assertTrue(m.html().contains("Información del producto") && m.html().contains("Paga antes de la &lt;fecha&gt; limite"));
+            assertTrue(m.texto().contains("Número de autorización: 100024988") && m.texto().contains("$50.00"));
+            assertTrue(m.texto().contains("Si no reconoces esta operación") && m.texto().contains("No respondas a este correo"));
+            assertFalse(PlantillasCorreo.ticketDePago("a@b.com", "Ana", detalle("CFE", "1", "Código GP-01", null), pdf).html()
+                    .contains("Información del producto"));
             assertEquals(new MensajeCorreo.Adjunto("ticket-TXABC.pdf", pdf), m.adjuntos().get(0));
             assertArrayEquals(pdf, m.adjuntos().get(0).contenido());
         }
 
         @Test
-        @DisplayName("Rechazo: lleva el código, el motivo limpio y la leyenda del producto")
+        @DisplayName("Ticket rechazado: estatus, número de autorización -1, código GP y la leyenda del producto")
         void rechazo() {
-            byte[] pdf = {1};
-            MensajeCorreo m = PlantillasCorreo.ticketDeRechazo("ana@correo.com", "Ana", "Telcel", "$50.00", "-1",
-                    "Servicio no disponible", "TX1", "Recarga de tiempo aire Telcel", pdf);
-            assertTrue(m.html().contains("-1") && m.html().contains("Servicio no disponible"));
-            assertTrue(m.html().contains("Recarga de tiempo aire Telcel"));
-            assertTrue(m.texto().contains("Motivo: Servicio no disponible"));
-            assertFalse(PlantillasCorreo.ticketDeRechazo("a@b.com", "Ana", "T", "$1.00", "55", null, "TX", null, pdf).html()
-                    .contains("Motivo:"));
+            MensajeCorreo m = PlantillasCorreo.ticketDeRechazo("ana@correo.com", "Ana",
+                    detalle("Telcel", "-1", "Código GP-55", "Comunícate al *264"), new byte[]{1});
+            assertEquals("Operación rechazada TXABC", m.asunto());
+            assertTrue(m.html().contains("Pago rechazado") && m.html().contains("GP-55"));
+            assertTrue(m.texto().contains("Número de autorización: -1"));
+            assertTrue(m.texto().contains("Información del producto\nComunícate al *264"));
         }
 
         @Test

@@ -71,7 +71,7 @@ class TicketServiceImplTest {
 
         assertEquals("%PDF", new String(pdf, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
         String t = texto(pdf);
-        assertTrue(t.contains("Comprobante de pago"), t);
+        assertTrue(t.contains("Comprobante de operación"), t);
         assertTrue(t.contains("$1,345.50"), t);
         assertTrue(t.contains("123456781"), t);
         assertTrue(t.contains("100024988"), t);
@@ -128,7 +128,7 @@ class TicketServiceImplTest {
 
         String t = texto(servicio("real").generar("TX12345678", ana));
 
-        assertTrue(t.contains("OPERACIÓN RECHAZADA"), t);
+        assertTrue(t.contains("PAGO RECHAZADO"), t);
         assertTrue(t.contains("Recarga Telcel $50"), "el concepto no repite el servicio: " + t);
         assertTrue(t.contains("$50.00") && t.contains("TX12345678") && t.contains("27/11/2026 12:30:05"), t);
         assertTrue(t.contains("-1") && t.contains("Error en la transaccion"), t);

@@ -342,7 +342,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<RespuestaApi<Void>> handleTransaccionRechazada(TransaccionRechazadaException ex) {
         log.warn("Transacción {} rechazada por GestoPago (código {})", ex.getUpc(), ex.getCodigoProveedor());
         return construir(CodigoRespuestaEnum.ERROR_TRANSACCION_RECHAZADA, ex.getMessage(),
-                Map.of("upc", ex.getUpc(), "codigoProveedor", ex.getCodigoProveedor()), HttpStatus.UNPROCESSABLE_ENTITY);
+                datosRechazo(ex), HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    /** UPC, código y número de autorización del rechazo (GestoPago responde -1 cuando no autoriza). */
+    private static Map<String, String> datosRechazo(TransaccionRechazadaException ex) {
+        Map<String, String> datos = new java.util.LinkedHashMap<>();
+        datos.put("upc", ex.getUpc());
+        datos.put("codigoProveedor", ex.getCodigoProveedor());
+        datos.put("numeroAutorizacion", ex.getNumeroAutorizacion() != null ? ex.getNumeroAutorizacion() : "-1");
+        return datos;
     }
 
     /**

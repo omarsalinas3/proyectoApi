@@ -42,6 +42,11 @@ class EnvioTicketPorCorreoTest {
         when(tickets.operacionConTicket(eq("TXABC"), any())).thenReturn(TransaccionHistorialResponse.builder().upc("TXABC")
                 .estatus(EstatusTransaccionEnum.EXITOSA).servicio("CFE").monto(new BigDecimal("100")).folio("123").build());
         when(tickets.pdf(any(), anyString())).thenReturn(new byte[]{'%', 'P'});
+        // Los datos del correo se arman con el formateador real del ticket
+        com.proyecto.servicios.service.Impl.TicketServiceImpl formato = new com.proyecto.servicios.service.Impl.TicketServiceImpl(
+                mock(com.proyecto.servicios.service.TransaccionService.class),
+                mock(com.proyecto.servicios.repositorys.cliente.UsuarioRepository.class), "America/Mexico_City", "real", "800 000 0000", "24 h");
+        when(tickets.detalleCorreo(any())).thenAnswer(i -> formato.detalleCorreo(i.getArgument(0)));
     }
 
     @Test
@@ -67,7 +72,8 @@ class EnvioTicketPorCorreoTest {
 
         ArgumentCaptor<MensajeCorreo> mensaje = ArgumentCaptor.forClass(MensajeCorreo.class);
         verify(correo).enviar(mensaje.capture());
-        assertTrue(mensaje.getValue().texto().contains("tu servicio"), mensaje.getValue().texto());
+        assertTrue(mensaje.getValue().texto().contains("Servicio: " + com.proyecto.servicios.util.FormatoTicket.SIN_DATO),
+                mensaje.getValue().texto());
     }
 
     @Test
@@ -106,8 +112,9 @@ class EnvioTicketPorCorreoTest {
         ArgumentCaptor<MensajeCorreo> mensaje = ArgumentCaptor.forClass(MensajeCorreo.class);
         verify(correo).enviar(mensaje.capture());
         assertEquals("Operación rechazada TXABC", mensaje.getValue().asunto());
-        assertTrue(mensaje.getValue().texto().contains("-1") && mensaje.getValue().texto().contains("no se hizo ningún cargo"));
-        assertTrue(mensaje.getValue().html().contains("Operación rechazada"));
+        assertTrue(mensaje.getValue().texto().contains("Número de autorización: -1")
+                && mensaje.getValue().texto().contains("No se realizó ningún cargo"), mensaje.getValue().texto());
+        assertTrue(mensaje.getValue().html().contains("Pago rechazado"));
         assertEquals("ticket-TXABC.pdf", mensaje.getValue().adjuntos().get(0).nombre());
     }
 

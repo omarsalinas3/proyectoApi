@@ -56,9 +56,10 @@ public class ResultadoTransaccionHandler implements PasoTransaccionHandler {
                 && (!esConfirmacion || GestoPagoTxResultado.CODIGO_NO_APLICADA.equals(resultado.getCodigo()));
         if (noAplicada) {
             TransaccionResponse rechazada = registro.registrarRechazada(id, resultado, xml);
-            throw new TransaccionRechazadaException(rechazada.getUpc(), resultado.getCodigo(), String.format(
-                    "GestoPago rechazó la transacción %s (código %s): %s. El monto no fue cargado a la cuenta",
-                    rechazada.getUpc(), resultado.getCodigo(), textoLimpio(resultado.getTexto())));
+            throw new TransaccionRechazadaException(rechazada.getUpc(), resultado.getCodigo(), rechazada.getNumeroAutorizacion(),
+                    String.format("GestoPago, el proveedor del servicio, rechazó la operación %s (código %s): %s. No se realizó "
+                                    + "ningún cargo a tu cuenta; el monto no fue cargado",
+                            rechazada.getUpc(), resultado.getCodigo(), textoLimpio(resultado.getTexto())));
         }
         TransaccionResponse pendiente = registro.registrarPendiente(id, resultado, xml);
         throw new TransaccionPendienteException(pendiente.getUpc(), String.format(
