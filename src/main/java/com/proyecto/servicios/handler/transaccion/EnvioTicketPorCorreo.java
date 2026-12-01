@@ -68,11 +68,11 @@ public class EnvioTicketPorCorreo {
         if (pago.getEstatus() == EstatusTransaccionEnum.RECHAZADA) {
             String codigo = pago.getCodigoProveedor() != null ? pago.getCodigoProveedor() : FormatoTicket.SIN_DATO;
             envioCorreo.enviar(PlantillasCorreo.ticketDeRechazo(usuario.getCorreo(), usuario.getNombre(), concepto,
-                    FormatoTicket.moneda(pago.getMonto()), codigo, pago.getUpc(), pdf));
+                    FormatoTicket.moneda(pago.getMonto()), codigo, pago.getMensajeProveedor(), pago.getUpc(), pago.getLeyenda(), pdf));
         } else {
             String folio = pago.getFolio() != null ? pago.getFolio() : FormatoTicket.SIN_DATO;
             envioCorreo.enviar(PlantillasCorreo.ticketDePago(usuario.getCorreo(), usuario.getNombre(), concepto,
-                    FormatoTicket.moneda(pago.getMonto()), folio, pago.getUpc(), pdf));
+                    FormatoTicket.moneda(pago.getMonto()), folio, pago.getUpc(), pago.getLeyenda(), pdf));
         }
         log.info("Ticket de {} enviado a {}", tx.getUpc(), RegistroEnvioCorreo.enmascarar(usuario.getCorreo()));
     }

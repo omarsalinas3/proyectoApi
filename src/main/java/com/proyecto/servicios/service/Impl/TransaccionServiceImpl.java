@@ -15,6 +15,7 @@ import com.proyecto.servicios.model.transaccion.response.TransaccionHistorialRes
 import com.proyecto.servicios.repositorys.producto.ProductoCatalogoRepository;
 import com.proyecto.servicios.repositorys.transaccion.TransaccionRepository;
 import com.proyecto.servicios.util.EnriquecedorCatalogo;
+import com.proyecto.servicios.util.MensajeProveedor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -153,7 +154,9 @@ public class TransaccionServiceImpl implements TransaccionService {
                 .monto(tx.getMonto())
                 .folio(tx.getNumAutorizacion())
                 .idTransaccionProveedor(tx.getIdTxGestoPago())
-                .mensajeProveedor(tx.getMensajeRespuesta())
+                .mensajeProveedor(MensajeProveedor.limpiar(tx.getMensajeRespuesta()))
+                .leyenda(producto != null && producto.getLegend() != null && !producto.getLegend().isBlank()
+                        ? producto.getLegend().trim() : null)
                 .build();
     }
 }

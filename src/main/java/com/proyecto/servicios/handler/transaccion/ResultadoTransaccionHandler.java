@@ -4,6 +4,7 @@ import com.proyecto.servicios.exception.TransaccionPendienteException;
 import com.proyecto.servicios.exception.TransaccionRechazadaException;
 import com.proyecto.servicios.model.gestopago.GestoPagoTxResultado;
 import com.proyecto.servicios.model.transaccion.response.TransaccionResponse;
+import com.proyecto.servicios.util.MensajeProveedor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -67,6 +68,7 @@ public class ResultadoTransaccionHandler implements PasoTransaccionHandler {
     }
 
     private static String textoLimpio(String texto) {
-        return texto == null ? "sin descripción" : texto.replaceAll("\\s+", " ").trim();
+        String limpio = MensajeProveedor.limpiar(texto);
+        return limpio == null ? "sin descripción" : limpio;
     }
 }

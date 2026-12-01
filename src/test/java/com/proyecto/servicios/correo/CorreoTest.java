@@ -119,13 +119,31 @@ class CorreoTest {
         @DisplayName("Ticket: lleva concepto, monto, folio y el PDF adjunto")
         void ticket() {
             byte[] pdf = {1, 2, 3};
-            MensajeCorreo m = PlantillasCorreo.ticketDePago("ana@correo.com", "Ana", "CFE & Luz", "$345.50", "100024988", "TXABC", pdf);
+            MensajeCorreo m = PlantillasCorreo.ticketDePago("ana@correo.com", "Ana", "CFE & Luz", "$345.50", "100024988", "TXABC",
+                    "Paga antes de la <fecha> límite", pdf);
+            assertTrue(m.html().contains("Leyenda del producto") && m.html().contains("Paga antes de la &lt;fecha&gt; l&iacute;mite"));
+            assertTrue(m.texto().contains("Leyenda del producto: Paga antes de la <fecha> límite"));
+            assertFalse(PlantillasCorreo.ticketDePago("a@b.com", "Ana", "CFE", "$1.00", "1", "TX", null, pdf).html()
+                    .contains("Leyenda del producto"));
 
             assertEquals("Ticket de tu pago TXABC", m.asunto());
             assertTrue(m.html().contains("CFE &amp; Luz"));
             assertTrue(m.texto().contains("$345.50") && m.texto().contains("100024988"));
             assertEquals(new MensajeCorreo.Adjunto("ticket-TXABC.pdf", pdf), m.adjuntos().get(0));
             assertArrayEquals(pdf, m.adjuntos().get(0).contenido());
+        }
+
+        @Test
+        @DisplayName("Rechazo: lleva el código, el motivo limpio y la leyenda del producto")
+        void rechazo() {
+            byte[] pdf = {1};
+            MensajeCorreo m = PlantillasCorreo.ticketDeRechazo("ana@correo.com", "Ana", "Telcel", "$50.00", "-1",
+                    "Servicio no disponible", "TX1", "Recarga de tiempo aire Telcel", pdf);
+            assertTrue(m.html().contains("-1") && m.html().contains("Servicio no disponible"));
+            assertTrue(m.html().contains("Recarga de tiempo aire Telcel"));
+            assertTrue(m.texto().contains("Motivo: Servicio no disponible"));
+            assertFalse(PlantillasCorreo.ticketDeRechazo("a@b.com", "Ana", "T", "$1.00", "55", null, "TX", null, pdf).html()
+                    .contains("Motivo:"));
         }
 
         @Test

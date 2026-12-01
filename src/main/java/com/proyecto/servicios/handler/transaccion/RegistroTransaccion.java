@@ -11,6 +11,7 @@ import com.proyecto.servicios.model.gestopago.SendTxPayload;
 import com.proyecto.servicios.model.transaccion.response.TransaccionResponse;
 import com.proyecto.servicios.repositorys.cliente.CuentaRepository;
 import com.proyecto.servicios.repositorys.transaccion.TransaccionRepository;
+import com.proyecto.servicios.util.MensajeProveedor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -160,7 +161,8 @@ public class RegistroTransaccion {
             return;
         }
         tx.setCodigoRespuesta(resultado.getCodigo());
-        tx.setMensajeRespuesta(recortar(resultado.getTexto(), 600));
+        // Se guarda el motivo presentable; la respuesta completa de GestoPago queda en respuestaGestoPago
+        tx.setMensajeRespuesta(MensajeProveedor.limpiar(resultado.getTexto()));
         if (resultado.getIdTx() != null && resultado.getIdTx() > 0) {
             tx.setIdTxGestoPago(resultado.getIdTx());
         }

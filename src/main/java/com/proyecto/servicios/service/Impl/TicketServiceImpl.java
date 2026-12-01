@@ -152,6 +152,15 @@ public class TicketServiceImpl implements TicketService {
             fila(tabla, "Titular", texto(titular));
             documento.add(tabla);
 
+            if (pago.getLeyenda() != null && !pago.getLeyenda().isBlank()) {
+                documento.add(new Paragraph(" "));
+                Paragraph titulo = new Paragraph(new Chunk("Leyenda del producto", new Font(Font.HELVETICA, 8, Font.BOLD, COLOR_PRIMARIO)));
+                documento.add(titulo);
+                Paragraph texto = new Paragraph(new Chunk(pago.getLeyenda().trim(), new Font(Font.HELVETICA, 8, Font.NORMAL)));
+                texto.setAlignment(Element.ALIGN_JUSTIFIED);
+                documento.add(texto);
+            }
+
             documento.add(new Paragraph(" "));
             Font leyenda = new Font(Font.HELVETICA, 7, Font.ITALIC, COLOR_TENUE);
             if (rechazada) {
