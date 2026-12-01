@@ -71,6 +71,10 @@ public class TransaccionHistorialResponse {
     // ---- Solo en el detalle
     private String codigoProveedor;
 
+    @Schema(description = "Leyenda del producto en el catálogo (indicaciones y condiciones del servicio)",
+            example = "Recarga de tiempo aire Telcel. El saldo se abona al número indicado en unos minutos.")
+    private String leyenda;
+
     private String numCuenta;
 
     private BigDecimal comision;

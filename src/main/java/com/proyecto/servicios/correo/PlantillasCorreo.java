@@ -127,7 +127,7 @@ public final class PlantillasCorreo {
 
     /** Comprobante de un pago exitoso con el ticket en PDF adjunto. */
     public static MensajeCorreo ticketDePago(String para, String nombre, String concepto, String monto, String folio,
-                                             String upc, byte[] pdf) {
+                                             String upc, String leyenda, byte[] pdf) {
         String saludo = saludo(nombre);
         String cuerpo = "<h2 style=\"margin:0 0 12px 0;color:#047857;font-size:21px\">¡Pago aplicado con éxito!</h2>"
                 + "<p style=\"margin:0 0 12px 0\">" + HtmlUtils.htmlEscape(saludo) + "</p>"
@@ -143,19 +143,20 @@ public final class PlantillasCorreo {
                 + "<div><span style=\"color:#64748b\">Folio de operación (UPC):</span> "
                 + "<code>" + HtmlUtils.htmlEscape(upc) + "</code></div>"
                 + "</div>"
+                + bloqueLeyenda(leyenda)
                 + "<p style=\"margin:0;font-size:14px;color:#334155\">Adjuntamos tu comprobante oficial en formato "
                 + "<strong>PDF</strong>. También puedes consultarlo y descargarlo en cualquier momento desde la sección "
                 + "<em>Historial</em> de la app.</p>";
         String html = envolver("Comprobante de operación aplicada", "#047857", "Pago exitoso", cuerpo);
         String texto = saludo + "\n\nTu pago de " + concepto + " por " + monto + " se aplicó correctamente.\nFolio: "
-                + folio + "\nOperación: " + upc + "\nAdjuntamos tu ticket en PDF.";
+                + folio + "\nOperación: " + upc + textoLeyenda(leyenda) + "\nAdjuntamos tu ticket en PDF.";
         return new MensajeCorreo(para, nombre, "Ticket de tu pago " + upc, html, texto,
                 List.of(new MensajeCorreo.Adjunto("ticket-" + upc + ".pdf", pdf)));
     }
 
     /** Comprobante de un pago rechazado por el proveedor, con el motivo y el ticket en PDF adjunto. */
     public static MensajeCorreo ticketDeRechazo(String para, String nombre, String concepto, String monto, String codigo,
-                                                String upc, byte[] pdf) {
+                                                String motivo, String upc, String leyenda, byte[] pdf) {
         String saludo = saludo(nombre);
         String cuerpo = "<h2 style=\"margin:0 0 12px 0;color:#b91c1c;font-size:21px\">Operación rechazada</h2>"
                 + "<p style=\"margin:0 0 12px 0\">" + HtmlUtils.htmlEscape(saludo) + "</p>"
@@ -168,14 +169,33 @@ public final class PlantillasCorreo {
                 + "<strong>" + HtmlUtils.htmlEscape(upc) + "</strong></div>"
                 + "<div><span style=\"color:#7f1d1d\">Código de respuesta del proveedor:</span> "
                 + "<strong>" + HtmlUtils.htmlEscape(codigo) + "</strong></div>"
+                + (motivo == null || motivo.isBlank() ? "" : "<div style=\"margin-top:6px\"><span style=\"color:#7f1d1d\">Motivo:</span> "
+                        + "<strong>" + HtmlUtils.htmlEscape(motivo) + "</strong></div>")
                 + "</div>"
+                + bloqueLeyenda(leyenda)
                 + "<p style=\"margin:0;font-size:14px;color:#334155\">Adjuntamos el comprobante en PDF con el detalle "
                 + "del rechazo y los datos de contacto para aclaraciones.</p>";
         String html = envolver("Aviso de operación no aplicada", "#b91c1c", "Rechazada", cuerpo);
         String texto = saludo + "\n\nTu pago de " + concepto + " por " + monto + " fue rechazado y no se hizo ningún cargo."
-                + "\nOperación: " + upc + "\nCódigo de respuesta: " + codigo + "\nAdjuntamos el comprobante en PDF.";
+                + "\nOperación: " + upc + "\nCódigo de respuesta: " + codigo
+                + (motivo == null || motivo.isBlank() ? "" : "\nMotivo: " + motivo) + textoLeyenda(leyenda)
+                + "\nAdjuntamos el comprobante en PDF.";
         return new MensajeCorreo(para, nombre, "Operación rechazada " + upc, html, texto,
                 List.of(new MensajeCorreo.Adjunto("ticket-" + upc + ".pdf", pdf)));
+    }
+
+    /** Recuadro con la leyenda del producto (indicaciones y condiciones del servicio), si la tiene. */
+    private static String bloqueLeyenda(String leyenda) {
+        if (leyenda == null || leyenda.isBlank()) {
+            return "";
+        }
+        return "<div style=\"background-color:#fbf3dc;border:1px solid #ecd9a4;border-radius:12px;padding:14px 16px;"
+                + "margin:0 0 18px 0;font-size:13px;color:#5b4a14\"><strong style=\"display:block;margin-bottom:4px\">"
+                + "Leyenda del producto</strong>" + HtmlUtils.htmlEscape(leyenda.trim()) + "</div>";
+    }
+
+    private static String textoLeyenda(String leyenda) {
+        return leyenda == null || leyenda.isBlank() ? "" : "\n\nLeyenda del producto: " + leyenda.trim();
     }
 
     private static String saludo(String nombre) {

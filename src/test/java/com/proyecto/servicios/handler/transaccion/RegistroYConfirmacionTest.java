@@ -173,7 +173,7 @@ class RegistroYConfirmacionTest {
         assertNull(tx.getIdTxGestoPago());
         assertNull(tx.getNumAutorizacion());
         assertNull(tx.getComision());
-        assertEquals(600, tx.getMensajeRespuesta().length());
+        assertEquals(com.proyecto.servicios.util.MensajeProveedor.MAXIMO, tx.getMensajeRespuesta().length());
         assertNull(r.getReferencia());
     }
 
